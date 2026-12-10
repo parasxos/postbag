@@ -200,7 +200,7 @@ def test_scoped_reply_survives_recipient_environment_and_final_letter_names_bag(
     calls = rows(cli.capture)
     envelope = calls[0][-1]
     assert envelope.startswith(f"Letter 1 from @ada to @bob via postbag (bag {display}).\n")
-    reply = FOOTER + (f"If you have Postbag MCP tools, call postbag_send with bag {display}, to @ada and re 1.\n"
+    reply = FOOTER + (f"If you have Postbag MCP tools, call postbag_send with bag {display}, to @ada and re 1 (without re if the tool has none).\n"
                       "Otherwise reply with:\n" if display in ("default", "acceptance")
                       else "If it needs an answer, reply with:\n")
     assert f"\n\n{body}\n\n{reply}" in envelope

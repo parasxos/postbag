@@ -7,10 +7,11 @@ uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 A letter can name the letter it answers. `read` and `bags` say which names
-have gone silent and which letters nobody answered. A letter sent from a
-shell says which git working tree it was written in. Existing bags need no
-migration, and a 2.3 reader still reads a 2.4 bag. Reconnect each running
-MCP server after upgrading to get the new tool arguments.
+have not written since a letter to them, and `read --unanswered` lists the
+letters that are not final and that no later letter names. A letter sent
+from a shell says which git working tree it was written in. Existing bags
+need no migration, and a 2.3 reader still reads a 2.4 bag. Reconnect each
+running MCP server after upgrading to get the new tool arguments.
 
 ### Added
 - `send --re N` and MCP `re` name the earlier letter in the same bag that
@@ -29,18 +30,21 @@ MCP server after upgrading to get the new tool arguments.
 - A letter sent with the CLI from a git working tree carries one line after
   the first: "Written in /Users/me/repo on main at 374b592c1a2b, with
   uncommitted changes." The record keeps it as `ctx`, with the full commit
-  id. Git answers within one second or the letter says nothing, and absence
-  means not checked, never clean. A letter sent over MCP carries no such
+  id. The last clause is what git reports for tracked files. Git answers
+  within one second or the letter says nothing, and when only the change
+  check runs out of time the line ends at the commit. Absence means not
+  checked, never clean. A letter sent over MCP carries no such
   line, because no host tells the server where the calling session works:
   Claude Code keeps a session's server when the session moves to another
   tree, and the Codex app can serve several threads from one server.
 
 ### Changed
-- The `postbag_send` description, `send --help`, the MCP instructions and
-  the README ask the writer to point at commits, paths and logs instead of
-  retelling them, and to quote the human's request when delegating. The
-  `postbag_send` description also asks for the tree, the branch and the
-  commit in the body, since its letters carry no working tree line.
+- The `postbag_send` description, `send --help` and the README ask the
+  writer to point at commits, paths and logs instead of retelling them, and
+  to quote the human's request when delegating. The MCP instructions ask
+  for the pointers. The `postbag_send` description also asks for the tree,
+  the branch and the commit in the body, since its letters carry no working
+  tree line.
 - MCP send receipts add `re`. Read records add `re` and `ctx`. Read data
   and inventory rows add `silent`.
 - `postbag.inventory()` returns the silent names as a fifth value.
@@ -55,8 +59,9 @@ MCP server after upgrading to get the new tool arguments.
   failed worker and says to reconnect.
 - A 2.4 worker still serves a server that was running before the upgrade.
   That session keeps its 2.3 tools, without `re` and `unanswered`, until
-  its server is reconnected. A reply sent with them names no letter and
-  never clears the unanswered view.
+  its server is reconnected. The reply instructions say to send without
+  `re` where the tool has none. Such a reply names no letter and never
+  clears the unanswered view.
 
 ### Security
 - The CLI's `send` runs two read-only git commands in the shell's directory

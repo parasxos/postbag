@@ -446,7 +446,7 @@ def test_envelope_verbatim_for_a_named_or_default_bag(bag, be, tmp_path, monkeyp
         "\n"
         "Please review.\nTwo lines.\n"
         "\n" + FOOTER +
-        f"If you have Postbag MCP tools, call postbag_send with bag {label}, to @ada and re 1.\n"
+        f"If you have Postbag MCP tools, call postbag_send with bag {label}, to @ada and re 1 (without re if the tool has none).\n"
         "Otherwise reply with:\n"
         f"{shell_command(label)} <<'POSTBAG'\n" + HEREDOC
     )

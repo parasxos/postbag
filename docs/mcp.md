@@ -129,7 +129,7 @@ and the letter's `body`. Both sessions should use the same Postbag version.
 Existing CLI participants can join the same bag. An ordinary native envelope
 still includes a CLI reply command for recipients that do not have MCP tools.
 MCP-enabled recipients should answer with `postbag_send`, using the envelope's
-bag, sender and `re` number. CLI participants need the same version's `postbag` executable
+bag and sender, with `re` set to that letter's number. CLI participants need the same version's `postbag` executable
 on their shell's `PATH`. Configuring an absolute MCP command alone does not
 put it there. For a checkout installation, launch those sessions with the
 venv's `bin` directory prepended to `PATH`.
@@ -211,9 +211,10 @@ above. A 2.4 worker still answers `--worker-v2`, since no request that a 2.0
 to 2.3 parent can make changed its meaning. A session whose server was
 running during the upgrade keeps working with its 2.3 tools: no `re`, no
 `unanswered`, and new fields in the data it gets back. The reply
-instructions of a 2.4 letter name `re`. A session still on the 2.3 tools
-leaves it out, and its reply is an ordinary letter that names none.
-Reconnect each running server after the upgrade to get the 2.4 tools.
+instructions of a 2.4 letter name `re` and say to send without it where
+the tool has none. A session still on the 2.3 tools therefore replies with
+an ordinary letter that names none. Reconnect each running server after
+the upgrade to get the 2.4 tools.
 
 The ledger gains two optional letter fields, `re` and `ctx`, and no record
 kind, so a 2.3 reader still reads a 2.4 bag and shows neither.
@@ -238,8 +239,8 @@ and CLI interchangeably at the same version.
 | `postbag_join` | `name`, `bag="default"` | Register this caller's native door, creating a missing bag. A reused name takes over its previous holder. |
 | `postbag_leave` | `bag="default"` | Release the name held by this caller's door in this bag. The name comes from the ledger, never a tool argument. |
 | `postbag_send` | `to`, `body`, `bag="default"`, `final=false`, `re=null` | Submit one letter and record it. `final=true` asks for no reply to this letter. `re` names the letter it answers. |
-| `postbag_read` | `bag="default"`, `limit=20`, `before=null`, `unanswered=false` | Return recent records in chronological order. Pass `next_before` as `before` for older records. `unanswered=true` keeps only the letters nobody answered. |
-| `postbag_bags` | `limit=50`, `offset=0` | Inventory default and named bags, with the names that have gone silent. Pass `next_offset` as `offset` for another page. Its data carries `version`, the installed Postbag core version loaded by the worker for that call. |
+| `postbag_read` | `bag="default"`, `limit=20`, `before=null`, `unanswered=false` | Return recent records in chronological order. Pass `next_before` as `before` for older records. `unanswered=true` keeps only the letters that are not final and that no later letter names in `re`. |
+| `postbag_bags` | `limit=50`, `offset=0` | Inventory default and named bags, with the names that have not written since a letter to them. Pass `next_offset` as `offset` for another page. Its data carries `version`, the installed Postbag core version loaded by the worker for that call. |
 
 Page limits range from 1 to 100. `before` is an exclusive ledger record
 number `n`, counting joins, leaves and historical opens as well as letters. These
@@ -266,8 +267,10 @@ name's letters. A number the bag does not hold, the caller's own letter or
 a letter between other names refuses before transport or ledger write.
 The message is "re 7 names no earlier letter from @ada to @bob", and `read`
 is the recovery action. The reply instructions of every ordinary letter
-give the number. Answering a final letter is allowed. `re` is a pointer: it
-groups nothing and sends nothing by itself.
+give the number. It is the number of the letter being answered, `letter` in
+a read record, never the `re` that record carries: a record with `letter` 2
+and `re` 1 is answered with `re` 2. Answering a final letter is allowed.
+`re` is a pointer: it groups nothing and sends nothing by itself.
 
 `unanswered` is a strict Boolean. It keeps the letters that are not final
 and that no later letter names in `re`. `limit` and `before` apply to that
@@ -336,10 +339,17 @@ It is derived from the ledger on every call and stored nowhere. It needs no
 `re` and works with peers of any version. An unavailable inventory row has
 `silent` null.
 
-Silence is not a delivery state. The name may be busy, may have answered
-without `re`, or the letter may never have reached its session. Do not
-resend a letter or send a delivery check because a name is silent. Postbag
-never reminds, resends, retries or times out.
+Silence is not a delivery state. The name may be busy or gone, or the
+letter may never have reached its session. Do not resend a letter or send
+a delivery check because a name is silent. Postbag never reminds, resends,
+retries or times out.
+
+Silence and the unanswered view are two facts. Any letter from a name ends
+its silence, with or without `re`. Only a letter that names another in
+`re` takes that one out of the unanswered view, so a reply sent without
+`re` leaves the letter it answers there. An answer is no delivery state
+either: it shows that a later letter from that name gave the number, and
+the name may since have passed to another session that read the bag.
 
 ## The working tree
 
@@ -348,9 +358,10 @@ was in. Its envelope has one line after the first:
 
 > Written in /Users/me/repo on main at 374b592c1a2b, with uncommitted changes.
 
-The clause is ", clean" when no tracked file differs from the commit, and
+The clause is ", clean" when git reports no change to a tracked file, and
 a detached HEAD reads "on a detached HEAD at 374b592c1a2b". Untracked files
-are not counted. `ctx` in a read record carries the same values: `repo`,
+are not counted, and the answer is git's own: a file that git was told to
+assume unchanged does not count. `ctx` in a read record carries the same values: `repo`,
 the top-level path of the working tree, `branch`, null when detached,
 `head`, the full object id of which the line shows twelve characters, and
 `dirty`, a Boolean that is absent when the change check did not finish.

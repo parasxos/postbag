@@ -268,7 +268,7 @@ def test_the_envelope_offers_the_mcp_tool_for_a_named_or_default_bag(bag, be, tm
     text = bag.KNOCKED[0][2]
     assert text == (
         f"Letter 1 from @claude to @codex via postbag (bag {label}).\n{GUIDANCE}\n\nhello\n\n" + FOOTER +
-        f"If you have Postbag MCP tools, call postbag_send with bag {label}, to @claude and re 1.\n"
+        f"If you have Postbag MCP tools, call postbag_send with bag {label}, to @claude and re 1 (without re if the tool has none).\n"
         "Otherwise reply with:\n"
         f"postbag --bag {label} send @claude --re 1 - <<'POSTBAG'\n" + HEREDOC_TAIL
     )

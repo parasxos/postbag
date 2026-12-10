@@ -551,11 +551,12 @@ def tree_line(ctx):
 
 
 def working_tree(cwd):
-    """What git says about the working tree at cwd, as a letter's ctx, or None: no directory, no
-    git, no work tree, no commit, a HEAD that is neither a local branch nor detached, a path
-    that is not one printable line, a failure, or no answer within the one second that both
-    questions share. dirty is left out when only the change check runs out of time. Git takes
-    no lock, starts no monitor, fetches nothing, asks nothing and writes nothing."""
+    """What git says about the working tree that holds cwd, as a letter's ctx, or None: no
+    directory, no git, a directory outside the work tree, no commit, a HEAD that is neither a
+    local branch nor detached, a path that is not one printable line, a failure, or no answer
+    within the one second that both questions share. dirty is what git status reports for
+    tracked files, left out when only that check runs out of time. Git is told to take no
+    optional lock, to start no monitor, to fetch nothing and to ask nothing."""
     if cwd is None:
         return None
     env = {variable: os.environ[variable] for variable in GIT_ENVIRONMENT if variable in os.environ}
@@ -571,9 +572,10 @@ def working_tree(cwd):
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
 
     try:
-        found = git("rev-parse", "--show-toplevel", "HEAD", "--symbolic-full-name", "HEAD")
-        repo, head, ref = found.decode("utf-8").removesuffix("\n").split("\n")
-        if ref != "HEAD" and not ref.startswith("refs/heads/"):
+        found = git("rev-parse", "--is-inside-work-tree", "--show-toplevel", "HEAD", "--symbolic-full-name", "HEAD")
+        inside, repo, head, ref = found.decode("utf-8").removesuffix("\n").split("\n")
+        # core.worktree can name a tree elsewhere: a directory outside it gets no line.
+        if inside != "true" or (ref != "HEAD" and not ref.startswith("refs/heads/")):
             return None
         ctx = {"repo": repo, "branch": None if ref == "HEAD" else ref[len("refs/heads/"):], "head": head}
         if not tree(ctx):
@@ -689,8 +691,10 @@ def envelope(rec, state):
         return text + FINAL
     text += FOOTER + "\n"
     if bag().named or bag().label == "default":  # the MCP interface refuses path selectors
+        # A server that was running before an upgrade to 2.4 still offers a send without re.
         text += (f"If you have Postbag MCP tools, call postbag_send with bag {bag().label}, "
-                 f"to @{rec['from']} and re {number}.\nOtherwise reply with:\n")
+                 f"to @{rec['from']} and re {number} (without re if the tool has none).\n"
+                 "Otherwise reply with:\n")
     else:
         text += "If it needs an answer, reply with:\n"
     command = bag().command(f"send @{rec['from']} --re {number} -")
@@ -838,7 +842,7 @@ def read(count, *, unanswered=False):
         if kind == "letter":  # a letter's number in the bag stands where the other kinds print their name
             kind = f"{letter} final" if rec.get("final") else str(letter)
         line = f"{rec['n']:>4}  {display_stamp(rec['at'])}  {kind:<6}"
-        if rec["kind"] == "letter":  # both notes stay on the record's own line, where no body can forge them
+        if rec["kind"] == "letter":  # both notes stay on the record's own line, which no indented body line is
             answer = f", answering letter {rec['re']}" if "re" in rec else ""
             place = f", written in {tree_line(rec['ctx'])}" if "ctx" in rec else ""
             print(f"{line} @{rec['from']} -> @{rec['to']}{answer}{place}")
@@ -1173,7 +1177,7 @@ def cli(argv):
                        "material instead of retelling it: name the commit or range, the paths and the log or "
                        "test output, and quote the human's request word for word when you delegate.",
                        epilog="Sent from inside a git working tree, the letter also says that tree's path, "
-                              "branch and commit, and whether tracked files differ from it.")
+                              "branch and commit, and whether git reports changes to its tracked files.")
     s.add_argument("to", help="the recipient's name, with or without @")
     s.add_argument("body", help='the text, or "-" to read it from stdin')
     s.add_argument("--final", action="store_true", help="mark the letter as one that asks for no reply")

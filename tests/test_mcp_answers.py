@@ -56,9 +56,9 @@ def test_an_answer_names_its_letter_in_the_receipt_the_ledger_the_envelope_and_r
     assert [row.get("re") for row in letters(wire)] == [None, 1]
     first, second = (call[-1] for call in wire.calls())
     assert first.splitlines()[0] == "Letter 1 from @ada to @bob via postbag (bag default)."
-    assert "\nIf you have Postbag MCP tools, call postbag_send with bag default, to @ada and re 1.\n" in first
+    assert "\nIf you have Postbag MCP tools, call postbag_send with bag default, to @ada and re 1 (without re if the tool has none).\n" in first
     assert second.splitlines()[0] == "Letter 2 from @bob to @ada via postbag (bag default), answering letter 1."
-    assert "\nIf you have Postbag MCP tools, call postbag_send with bag default, to @bob and re 2.\n" in second
+    assert "\nIf you have Postbag MCP tools, call postbag_send with bag default, to @bob and re 2 (without re if the tool has none).\n" in second
 
 
 @pytest.mark.parametrize("arguments", [

@@ -81,7 +81,7 @@ def test_a_clean_tree_gives_its_top_level_branch_and_full_commit_id(repo):
 
 @pytest.mark.parametrize("change, dirty", [("modified", True), ("staged", True), ("deleted", True),
                                            ("untracked", False), ("ignored", False)])
-def test_dirty_means_a_tracked_file_differs_from_the_commit(repo, change, dirty):
+def test_dirty_is_what_git_reports_for_tracked_files(repo, change, dirty):
     if change in ("modified", "staged"):
         (repo / "tracked.txt").write_text("two\n")
         if change == "staged":
@@ -94,6 +94,12 @@ def test_dirty_means_a_tracked_file_differs_from_the_commit(repo, change, dirty)
         if change == "ignored":
             (repo / ".git" / "info" / "exclude").write_text("new.txt\n")
     assert postbag.working_tree(str(repo)) == {**clean(repo), "dirty": dirty}
+
+
+def test_git_is_taken_at_its_word_about_a_file_it_was_told_to_assume_unchanged(repo):
+    git(repo, "update-index", "--assume-unchanged", "tracked.txt")
+    (repo / "tracked.txt").write_text("two\n")
+    assert postbag.working_tree(str(repo)) == clean(repo)  # clean is what git reports, not a check of the files
 
 
 def test_a_file_name_cannot_pass_for_a_line_of_the_answer(repo):
@@ -172,6 +178,15 @@ def test_nothing_is_said_where_git_names_no_work_tree_and_commit(repo, tmp_path,
     assert postbag.working_tree(None if where is None else str(where)) is None
 
 
+def test_nothing_is_said_from_a_directory_outside_the_tree_its_repository_names(repo, tmp_path):
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "tracked.txt").write_text("one\n")
+    git(repo, "config", "core.worktree", str(elsewhere))  # the repository's files are over there now
+    assert git(repo, "rev-parse", "--is-inside-work-tree") == "false"
+    assert postbag.working_tree(str(repo)) is None  # never the path of a tree that the sender is not in
+
+
 def test_nothing_is_said_about_a_path_that_would_not_fit_one_line(tmp_path, monkeypatch):
     for variable, value in {**QUIET, "GIT_CEILING_DIRECTORIES": str(tmp_path)}.items():
         monkeypatch.setenv(variable, value)
@@ -210,15 +225,18 @@ def test_nothing_is_said_without_git(repo, tmp_path, monkeypatch):
 
 
 def test_nothing_is_said_when_git_fails(repo, tmp_path, monkeypatch):
-    stand_in(tmp_path, monkeypatch, f'echo /tmp; echo {OID}; echo refs/heads/main; exit 3')
+    stand_in(tmp_path, monkeypatch, f'echo true; echo /tmp; echo {OID}; echo refs/heads/main; exit 3')
     assert postbag.working_tree(str(repo)) is None
 
 
 @pytest.mark.parametrize("said", [
-    "", "one line", f"/tmp\\n{OID}\\nrefs/heads/main\\nmore", f"relative\\n{OID}\\nHEAD", f"/tmp\\n{OID[:12]}\\nHEAD",
-    "/tmp\\nnot-a-commit\\nrefs/heads/main", f"/tmp\\n{OID}\\nrefs/heads/a b", f"/tmp\\n{OID}\\nrefs/tags/v1",
-    f"/tmp\\n{OID}\\nrefs/heads/main",  # a fair first answer, which the second answer then fails to confirm
-], ids=["empty", "one-line", "four-lines", "relative-path", "short-id", "no-id", "spaced-branch", "tag", "unconfirmed"])
+    "", "one line", f"/tmp\\n{OID}\\nrefs/heads/main", f"true\\n/tmp\\n{OID}\\nrefs/heads/main\\nmore",
+    f"false\\n/tmp\\n{OID}\\nrefs/heads/main", f"yes\\n/tmp\\n{OID}\\nrefs/heads/main",
+    f"true\\nrelative\\n{OID}\\nHEAD", f"true\\n/tmp\\n{OID[:12]}\\nHEAD", "true\\n/tmp\\nnot-a-commit\\nrefs/heads/main",
+    f"true\\n/tmp\\n{OID}\\nrefs/heads/a b", f"true\\n/tmp\\n{OID}\\nrefs/tags/v1",
+    f"true\\n/tmp\\n{OID}\\nrefs/heads/main",  # a fair first answer, which the second answer then fails to confirm
+], ids=["empty", "one-line", "three-lines", "five-lines", "outside-the-tree", "no-plain-true", "relative-path",
+        "short-id", "no-id", "spaced-branch", "tag", "unconfirmed"])
 def test_nothing_is_said_when_git_answers_in_another_shape(repo, tmp_path, monkeypatch, said):
     stand_in(tmp_path, monkeypatch, f"printf '{said}\\n'")
     assert postbag.working_tree(str(repo)) is None
@@ -275,7 +293,7 @@ def test_a_checkout_between_the_two_questions_says_nothing(repo, tmp_path, monke
     assert after is not None and (after["branch"], after["head"]) != (first["branch"], first["head"])
 
 
-def test_git_gets_no_door_field_no_override_and_writes_nothing(repo, tmp_path, monkeypatch, be):
+def test_git_gets_no_door_field_no_override_and_rewrites_no_index(repo, tmp_path, monkeypatch, be):
     seen = tmp_path / "seen-by-git"
     stand_in(tmp_path, monkeypatch, f'env >> "{seen}"; echo "$*" >> "{seen}"\nexec "$REAL" "$@"')
     be("claude")
@@ -297,7 +315,8 @@ def test_git_gets_no_door_field_no_override_and_writes_nothing(repo, tmp_path, m
     assert "GIT_TERMINAL_PROMPT=0" in said and "GIT_NO_LAZY_FETCH=1" in said
     asked = [text for text in said.splitlines() if text.startswith("--no-optional-locks ")]
     assert asked == [
-        "--no-optional-locks -c core.fsmonitor=false rev-parse --show-toplevel HEAD --symbolic-full-name HEAD",
+        "--no-optional-locks -c core.fsmonitor=false rev-parse --is-inside-work-tree --show-toplevel HEAD "
+        "--symbolic-full-name HEAD",
         "--no-optional-locks -c core.fsmonitor=false status --porcelain=v2 --branch --no-ahead-behind "
         "--untracked-files=no --ignore-submodules=untracked"]
 

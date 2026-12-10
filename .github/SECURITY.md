@@ -57,9 +57,11 @@ which letter it answers. Both come from the sender's side. The tree is what
 git answered in the sender's shell when the letter was submitted, and the
 recipient's Postbag checks none of it. It says where that shell stood, which
 need not be the tree the letter is about. `re` is checked against the
-ledger, so it names a real letter from the recipient to the sender, and it
-proves nothing about what the answer contains. Treat both as pointers to
-verify, like a path or a commit named in a body.
+ledger, so it names a real letter from the recipient to the sender. It
+proves nothing about what the answer contains, and it does not prove that
+the answering session received that letter: a session that takes the name
+later can read the bag and answer. Treat both as pointers to verify, like a
+path or a commit named in a body.
 
 Version 2.0 has no letter budget or rate limit. The ordinary footer asks for
 replies that advance the task. A final letter asks for no reply to that letter,

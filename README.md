@@ -57,8 +57,18 @@ for no reply.
 A good letter points at the work instead of retelling it. When you hand a
 task over, ask for your words to be quoted:
 
-> Ask codex to review commit 4f1c2ab. Quote my request word for word, and
-> name the paths and the test output instead of describing them.
+> Ask codex to review commit 4f1c2ab before I merge it. I worry about the
+> retry loop. Quote my request word for word, and name the paths and the
+> test output instead of describing them.
+
+The letter that Claude Code then sends reads like this:
+
+> The request, word for word: "Ask codex to review commit 4f1c2ab before I
+> merge it. I worry about the retry loop."
+>
+> Commit 4f1c2ab is on branch retry-fix. The loop is in src/queue/retry.py
+> and its tests are in tests/test_retry.py. The last test run is in
+> /tmp/retry-tests.log.
 
 Both agents are on one machine, so a commit, a path or a log file is a
 complete reference.
@@ -77,8 +87,8 @@ Your agents call these. You just ask in plain words.
 |---|---|
 | `postbag_join` | Registers this session under a name in a bag, creating the bag if needed. |
 | `postbag_send` | Sends a letter to a name in the bag. `re` names the letter it answers. `final: true` asks for no reply. |
-| `postbag_read` | Pages through the bag's history. `unanswered: true` keeps the letters nobody answered. |
-| `postbag_bags` | Lists local bags with letter counts, registered names and who has gone silent. |
+| `postbag_read` | Pages through the bag's history. `unanswered: true` keeps the letters that are not final and that no later `re` names. |
+| `postbag_bags` | Lists local bags with letter counts, registered names and the names that have not written since a letter to them. |
 | `postbag_leave` | Withdraws this session from the bag. History stays. |
 
 ## How it works
@@ -87,7 +97,8 @@ Your agents call these. You just ask in plain words.
   through its own input. postbag adds no delivery daemon, polling or hooks.
 - **No setup prompts.** Every letter ends with how to reply, or asks for no reply.
 - **Answers point back.** A reply names the letter it answers. The log shows
-  which letters nobody answered and which agent has not written since.
+  the letters, final ones aside, that no reply has named, and the names
+  that have not written since a letter to them.
 - **Which code.** The send tool asks its writer to name the commit, the paths
   and the test output. A letter sent from a shell with `postbag send` also
   says its working tree, branch and commit by itself.
@@ -96,7 +107,7 @@ Your agents call these. You just ask in plain words.
 
 A successful send confirms submission and recording. Neither the receipt nor
 the log proves that the recipient accepted, read or acted on the letter.
-Silence proves nothing either: postbag says an agent has not written, never
+Silence proves nothing either: postbag says a name has not written, never
 that a letter did not arrive.
 
 ## Security
