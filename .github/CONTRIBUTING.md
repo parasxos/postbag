@@ -111,6 +111,11 @@ Commit subjects are short and imperative.
    its tool catalog matches `postbag-mcp`, and perform the two-way, final,
    and later ordinary letter checks above through that launcher. Successful
    initialization alone does not establish native acceptance.
+   For 2.4, observe an answer in each direction that names its letter with
+   `re`. From a session started inside a git working tree, send once with
+   the MCP tool and once with the CLI, and confirm that only the CLI letter
+   carries the working tree line. Test both actual 2.3/2.4 parent and worker
+   pairings, and read the bag with an installed 2.3 reader.
 4. `git tag -a v<version> -m "Release <version>"` then
    `git push origin v<version>`. The release
    workflow builds the wheel and sdist, checks them, publishes a GitHub

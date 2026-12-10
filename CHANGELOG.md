@@ -4,7 +4,7 @@ All notable changes to postbag are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.4.0] - 2026-12-14
 
 A letter can name the letter it answers. `read` and `bags` say which names
 have not written since a letter to them, and `read --unanswered` lists the
@@ -504,7 +504,8 @@ Four commits from "bridge" to "postbag" on the day the idea was born:
 the ledger became the only state, `open` became human-only, and every
 refusal learned to say stop.
 
-[Unreleased]: https://github.com/parasxos/postbag/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/parasxos/postbag/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/parasxos/postbag/releases/tag/v2.4.0
 [2.3.0]: https://github.com/parasxos/postbag/releases/tag/v2.3.0
 [2.2.2]: https://github.com/parasxos/postbag/releases/tag/v2.2.2
 [2.2.1]: https://github.com/parasxos/postbag/releases/tag/v2.2.1
