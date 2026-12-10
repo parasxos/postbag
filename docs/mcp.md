@@ -129,7 +129,7 @@ and the letter's `body`. Both sessions should use the same Postbag version.
 Existing CLI participants can join the same bag. An ordinary native envelope
 still includes a CLI reply command for recipients that do not have MCP tools.
 MCP-enabled recipients should answer with `postbag_send`, using the envelope's
-bag and sender. CLI participants need the same version's `postbag` executable
+bag, sender and `re` number. CLI participants need the same version's `postbag` executable
 on their shell's `PATH`. Configuring an absolute MCP command alone does not
 put it there. For a checkout installation, launch those sessions with the
 venv's `bin` directory prepended to `PATH`.
@@ -185,11 +185,12 @@ or path-selected ledger reports an empty bag without creating it. A 2.0
 participant may therefore encounter an empty file left by an older sender.
 Upgrade the participants before continuing.
 
-MCP parent and worker code must also match. Internal worker protocol 2 uses
-the private `--worker-v2` entry point, with no fallback. A new worker invoked
+MCP parent and worker code must also match. Each internal worker protocol
+has a private entry point, `--worker-v2` from 2.0 to 2.3 and `--worker-v3`
+since 2.4, with no fallback. A new worker invoked
 through the old `--worker` entry point returns
 `worker_version_mismatch` / `not_submitted` before reading input or touching
-a bag. An old worker rejects `--worker-v2` at argument parsing. Its raw exit
+a bag. An old worker rejects a newer entry point at argument parsing. Its raw exit
 does not prove the failure stage to the new parent, which conservatively
 returns `worker_failed` / `unknown` for a send with reconnect advice.
 Reconnect after either an upgrade or downgrade. Do not retry automatically.
@@ -201,6 +202,21 @@ tool availability or ledger features. A running 2.0 parent can launch a 2.1
 worker while still exposing only four tools. A 2.1 parent directed at a 2.0
 worker receives a refusal for the unknown `leave` operation. Reconnect after
 upgrading so both the tool catalog and worker support the same operations.
+
+2.4 uses worker protocol 3, because its send and read requests carry `re`
+and `unanswered`. A 2.3 worker would ignore both and submit a letter whose
+`re` should have refused. A 2.4 parent therefore starts only a protocol 3
+worker, and directed at a 2.3 worker it reports the failed worker described
+above. A 2.4 worker still answers `--worker-v2`, since no request that a 2.0
+to 2.3 parent can make changed its meaning. A session whose server was
+running during the upgrade keeps working with its 2.3 tools: no `re`, no
+`unanswered`, and new fields in the data it gets back. The reply
+instructions of a 2.4 letter name `re`. A session still on the 2.3 tools
+leaves it out, and its reply is an ordinary letter that names none.
+Reconnect each running server after the upgrade to get the 2.4 tools.
+
+The ledger gains two optional letter fields, `re` and `ctx`, and no record
+kind, so a 2.3 reader still reads a 2.4 bag and shows neither.
 
 If you intend to resume participation, rejoin under the same name when the
 native session restarted or a Codex join used the older shared root ID.
@@ -221,9 +237,9 @@ and CLI interchangeably at the same version.
 |---|---|---|
 | `postbag_join` | `name`, `bag="default"` | Register this caller's native door, creating a missing bag. A reused name takes over its previous holder. |
 | `postbag_leave` | `bag="default"` | Release the name held by this caller's door in this bag. The name comes from the ledger, never a tool argument. |
-| `postbag_send` | `to`, `body`, `bag="default"`, `final=false` | Submit one letter and record it. `final=true` asks for no reply to this letter. |
-| `postbag_read` | `bag="default"`, `limit=20`, `before=null` | Return recent records in chronological order. Pass `next_before` as `before` for older records. |
-| `postbag_bags` | `limit=50`, `offset=0` | Inventory default and named bags. Pass `next_offset` as `offset` for another page. Its data carries `version`, the installed Postbag core version loaded by the worker for that call. |
+| `postbag_send` | `to`, `body`, `bag="default"`, `final=false`, `re=null` | Submit one letter and record it. `final=true` asks for no reply to this letter. `re` names the letter it answers. |
+| `postbag_read` | `bag="default"`, `limit=20`, `before=null`, `unanswered=false` | Return recent records in chronological order. Pass `next_before` as `before` for older records. `unanswered=true` keeps only the letters nobody answered. |
+| `postbag_bags` | `limit=50`, `offset=0` | Inventory default and named bags, with the names that have gone silent. Pass `next_offset` as `offset` for another page. Its data carries `version`, the installed Postbag core version loaded by the worker for that call. |
 
 Page limits range from 1 to 100. `before` is an exclusive ledger record
 number `n`, counting joins, leaves and historical opens as well as letters. These
@@ -240,6 +256,23 @@ letter, even if its body asks for a reply." It closes nothing in the bag.
 A later explicit send is ordinary unless it also sets `final=true`. The
 flag and footer guide the recipient model. They cannot enforce silence or
 prevent loops or prompt injection.
+
+`re` is a strict integer of at least 1, or null. Omission means the letter
+answers none. It must be the number of an earlier letter in the same bag
+that the recipient sent to the caller, by the two names that letter
+records. A name is the address: a session that rejoins under its name
+still answers, and a door that takes another name answers none of the old
+name's letters. A number the bag does not hold, the caller's own letter or
+a letter between other names refuses before transport or ledger write.
+The message is "re 7 names no earlier letter from @ada to @bob", and `read`
+is the recovery action. The reply instructions of every ordinary letter
+give the number. Answering a final letter is allowed. `re` is a pointer: it
+groups nothing and sends nothing by itself.
+
+`unanswered` is a strict Boolean. It keeps the letters that are not final
+and that no later letter names in `re`. `limit` and `before` apply to that
+selection, and `next_before` pages through it. Join and leave records are
+left out. The view means something only when every sender uses 2.4 or later.
 
 MCP selects bags only by name and ignores `POSTBAG_LEDGER`. Absolute paths
 remain a CLI feature. A missing bag is created only by a valid join. A join
@@ -262,8 +295,8 @@ Successful `data` fields are:
 |---|---|
 | Join | `bag`, `name`, `vendor`, `renamed`, `took` |
 | Leave | `bag`, `name`, `vendor`, `record` |
-| Send | `bag`, `from`, `to`, `record`, `letter`, `final`, `submission_state` |
-| Read | `bag`, `letters`, `peers`, `records`, `next_before` |
+| Send | `bag`, `from`, `to`, `record`, `letter`, `final`, `re`, `submission_state` |
+| Read | `bag`, `letters`, `peers`, `records`, `silent`, `next_before` |
 | Bags | `version`, `bags`, `total`, `offset`, `next_offset`, `errors`, `scope` |
 
 Inventory data includes `version` for empty and partial inventories too.
@@ -274,16 +307,81 @@ check its reported status and available tools to verify the refresh.
 
 Read's `letters` is the whole bag's recorded letter count. Each read record
 has `n`, `at`, and `kind`. Join and leave records add `peer` and `vendor`. Letter
-records add `from`, `to`, `body`, `letter`, and Boolean `final`. Historical
-open records retain `limit` as inert history. There are no derived exchange
-fields. Postbag writes `final` in the raw ledger only when true. A hand-written
-Boolean false is accepted as an ordinary letter. Reads and send receipts
-return false when the field was absent.
+records add `from`, `to`, `body`, `letter`, Boolean `final`, `re` and `ctx`.
+Historical open records retain `limit` as inert history. There are no derived
+exchange fields. Postbag writes `final` in the raw ledger only when true. A
+hand-written Boolean false is accepted as an ordinary letter. Reads and send
+receipts return false when the field was absent. `re` and `ctx` are written
+only when present, and reads return null when they are absent. A send
+receipt returns `re`, null when absent, and no `ctx`, since a letter sent
+over MCP never has one. A present `re` that is not an integer of at least
+1, or that names no earlier letter from the recipient to the sender,
+refuses the whole ledger, as does a `ctx` in any other shape than the one
+below.
 
-Each inventory row has `bag`, `letters`, `last_letter`, and `peers`.
+Each inventory row has `bag`, `letters`, `last_letter`, `peers`, and `silent`.
 `letters` is an integer for a readable bag and null for an unavailable bag.
 A bag with joins and no letters has count zero. Rows are separate snapshots,
 not a consistent snapshot across all bags.
+
+## Answers and silence
+
+`silent`, in read data and in each readable inventory row, lists every name
+held now whose last letter that was not final is later than every letter
+from that name. Each entry has `name`, `letter`, the number of that letter,
+`at`, its time, and `minutes`, the whole minutes since then, or null when
+the time lies ahead. The CLI prints the same fact as "@ada has not written
+since letter 12, 14 min ago." It goes by the name, whoever holds it now.
+It is derived from the ledger on every call and stored nowhere. It needs no
+`re` and works with peers of any version. An unavailable inventory row has
+`silent` null.
+
+Silence is not a delivery state. The name may be busy, may have answered
+without `re`, or the letter may never have reached its session. Do not
+resend a letter or send a delivery check because a name is silent. Postbag
+never reminds, resends, retries or times out.
+
+## The working tree
+
+A letter sent with the CLI says which git working tree its sender's shell
+was in. Its envelope has one line after the first:
+
+> Written in /Users/me/repo on main at 374b592c1a2b, with uncommitted changes.
+
+The clause is ", clean" when no tracked file differs from the commit, and
+a detached HEAD reads "on a detached HEAD at 374b592c1a2b". Untracked files
+are not counted. `ctx` in a read record carries the same values: `repo`,
+the top-level path of the working tree, `branch`, null when detached,
+`head`, the full object id of which the line shows twelve characters, and
+`dirty`, a Boolean that is absent when the change check did not finish.
+`ctx` is null when the letter has no line.
+
+A letter sent with `postbag_send` has no line and no `ctx`, because the
+server cannot know where its caller works. Claude Code starts the server
+in the directory the session started in and keeps it when the session
+changes directory or enters a worktree. The Codex app can serve several
+threads from one server. Neither host sends a directory with a call. A
+line taken from the server's own directory would sometimes name the wrong
+tree, so `postbag_send` asks git nothing. No tool argument names a tree
+either: the values of the line come from git, never from a model. The
+tool's description tells the writer to name the tree, the branch and the
+commit in the body when the letter is about code. A session that wants
+the line sends with the CLI from its shell, in the tree it works in. The
+observations behind this are in
+[native compatibility](native-compatibility.md).
+
+From the CLI, no line follows when the shell is outside a work tree, git
+is missing, the repository has no commit, HEAD is neither a local branch
+nor detached, or git fails or its two answers take more than a second
+together. When only the change check runs out of time, the line ends at
+the commit. Absence means not checked, never clean. Postbag runs two
+read-only git commands per CLI send, before it takes the ledger lock. Git
+gets none of the door's variables and none of the shell's overrides of its
+repository or work tree. It takes no optional lock, starts no file system
+monitor, fetches nothing and asks nothing. Postbag never inspects the
+recipient's tree. The line is the sender's statement, and the recipient's
+Postbag verifies none of it. See the
+[security policy](../.github/SECURITY.md).
 
 ## Leaving a bag
 
@@ -384,7 +482,7 @@ receipt nor a ledger record proves recipient acceptance. Postbag does not
 consume native delivery notices or wait for an acknowledgement.
 
 Successful sends include the sender, recipient, record and letter numbers,
-and final flag. A ledger recording failure after successful
+final flag and `re`. A ledger recording failure after successful
 transport reports `recording_failed` and `submitted`. A native timeout,
 partial socket write, nonzero queue exit, or worker crash can report
 `unknown`. An empty ledger tail cannot establish that a letter was not sent.

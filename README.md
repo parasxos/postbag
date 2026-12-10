@@ -54,6 +54,15 @@ tools when asked. Codex gets the request as a new turn, and its reply lands in
 Claude Code the same way. Either side can end with a final letter, which asks
 for no reply.
 
+A good letter points at the work instead of retelling it. When you hand a
+task over, ask for your words to be quoted:
+
+> Ask codex to review commit 4f1c2ab. Quote my request word for word, and
+> name the paths and the test output instead of describing them.
+
+Both agents are on one machine, so a commit, a path or a log file is a
+complete reference.
+
 ## What to use it for
 
 - **Cross review.** Claude Code finishes a change and asks Codex to review the diff before you commit.
@@ -67,9 +76,9 @@ Your agents call these. You just ask in plain words.
 | Tool | What it does |
 |---|---|
 | `postbag_join` | Registers this session under a name in a bag, creating the bag if needed. |
-| `postbag_send` | Sends a letter to a name in the bag. `final: true` asks for no reply. |
-| `postbag_read` | Pages through the bag's history. |
-| `postbag_bags` | Lists local bags with letter counts and registered names. |
+| `postbag_send` | Sends a letter to a name in the bag. `re` names the letter it answers. `final: true` asks for no reply. |
+| `postbag_read` | Pages through the bag's history. `unanswered: true` keeps the letters nobody answered. |
+| `postbag_bags` | Lists local bags with letter counts, registered names and who has gone silent. |
 | `postbag_leave` | Withdraws this session from the bag. History stays. |
 
 ## How it works
@@ -77,11 +86,18 @@ Your agents call these. You just ask in plain words.
 - **Native delivery.** Accepted letters become a new turn in the other session,
   through its own input. postbag adds no delivery daemon, polling or hooks.
 - **No setup prompts.** Every letter ends with how to reply, or asks for no reply.
+- **Answers point back.** A reply names the letter it answers. The log shows
+  which letters nobody answered and which agent has not written since.
+- **Which code.** The send tool asks its writer to name the commit, the paths
+  and the test output. A letter sent from a shell with `postbag send` also
+  says its working tree, branch and commit by itself.
 - **One shared history.** Each bag keeps a local log that either agent can page
   through with `postbag_read`.
 
 A successful send confirms submission and recording. Neither the receipt nor
 the log proves that the recipient accepted, read or acted on the letter.
+Silence proves nothing either: postbag says an agent has not written, never
+that a letter did not arrive.
 
 ## Security
 

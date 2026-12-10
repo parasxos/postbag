@@ -44,6 +44,18 @@ MCP wire tests require the optional `mcp` extra and skip without it.
 - The envelope text in `envelope()` is the protocol the agents follow.
   Change it and its tests together. `final` is a strict Boolean and an advisory
   request not to reply to that letter. It must not disable later explicit sends.
+- `re` and `ctx` are optional letter fields, written only when present and
+  checked strictly when read. `re` is checked under the lock, and again on
+  every replay, against the two names that the answered letter records.
+  Silence and the unanswered view are derived on every read and never
+  stored. Neither may say or imply that a letter was not delivered, and
+  nothing may remind, resend, retry or time out.
+- Only the CLI asks git, about its shell's directory, before the ledger lock
+  and never under it. The MCP server and its workers never ask git, because
+  no host says where a calling session works. No argument a model writes may
+  name a directory, a branch or a commit. A letter carries no `ctx` when git
+  did not answer, and no `dirty` when the change check did not finish. Never
+  report an unchecked tree as clean.
 - Never print door credentials. Inventory also excludes letter bodies.
 - `leave` withdraws the caller's current name under the same lock as `send`.
   It creates nothing and contacts no native door. Replay requires that the

@@ -36,9 +36,9 @@ def ledger_lines(output):
     return [int(n) for n in re.findall(r"^\s*(\d+)\s+\d{4}-\S+\s+", output, re.M)]
 
 
-def shell_reply(sender):
+def shell_reply(sender, letter):
     return (f"If it needs an answer, reply with:\n"
-            f"{expected_bag_command(f'send @{sender}')} - <<'POSTBAG'\n"
+            f"{expected_bag_command(f'send @{sender} --re {letter}')} - <<'POSTBAG'\n"
             "<your reply>\n"
             "POSTBAG\n"
             "Change POSTBAG at both ends to a word that does not occur in your reply.")
@@ -57,7 +57,7 @@ def test_envelope_numbers_letters_cumulatively_and_puts_reply_after_body(pair, b
     assert vendor == "codex" and door["thread"] == "t-1"
     assert delivered == (
         f"Letter 5 from @ada to @bob via postbag (bag {expected_bag_label()}).\n{GUIDANCE}\n\n"
-        f"{body}\n\n" + FOOTER + shell_reply("ada")
+        f"{body}\n\n" + FOOTER + shell_reply("ada", 5)
     )
     assert receipt["letter"] == 5 and receipt["final"] is False
 
@@ -79,9 +79,9 @@ def test_a_final_letter_closes_nothing_and_the_next_letter_is_ordinary(pair, be)
     receipt = pair.send("ada", "Bob still writes.")
     delivered = pair.KNOCKED[-1][2]
     assert delivered.startswith(f"Letter 2 from @bob to @ada via postbag (bag {expected_bag_label()}).\n{GUIDANCE}\n\n")
-    assert delivered.endswith(FOOTER + shell_reply("bob"))
+    assert delivered.endswith(FOOTER + shell_reply("bob", 2))
     assert receipt == {"bag": expected_bag_label(), "from": "bob", "to": "ada", "record": 4,
-                       "letter": 2, "final": False, "submission_state": "submitted"}
+                       "letter": 2, "final": False, "re": None, "submission_state": "submitted"}
     assert [rec.get("final") for rec in pair.records() if rec["kind"] == "letter"] == [True, None]
 
 

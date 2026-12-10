@@ -56,14 +56,24 @@ def checked(result, *, ok=True):
     return value
 
 
-def checked_send(result, *, final=False):
+def checked_tree(ctx):
+    """A letter's working tree is absent, or exactly what git said and nothing else."""
+    if ctx is not None:
+        assert set(ctx) - {"dirty"} == {"repo", "branch", "head"}
+        assert ctx["repo"].startswith("/") and len(ctx["head"]) in (40, 64)
+        assert ctx["branch"] is None or isinstance(ctx["branch"], str)
+        assert type(ctx.get("dirty", False)) is bool
+
+
+def checked_send(result, *, final=False, re=None):
     value = checked(result)
     assert value["submission_state"] == "submitted"
     assert "Acceptance and execution are unconfirmed." in value["message"]
     data = value["data"]
-    assert set(data) == {"bag", "from", "to", "record", "letter", "final", "submission_state"}
+    assert set(data) == {"bag", "from", "to", "record", "letter", "final", "re", "submission_state"}
     assert data["submission_state"] == "submitted"
     assert data["final"] is final
+    assert data["re"] == re and type(data["re"]) is type(re)
     assert type(data["record"]) is int and data["record"] > 0
     assert type(data["letter"]) is int and data["letter"] > 0
     return value
@@ -71,9 +81,14 @@ def checked_send(result, *, final=False):
 
 def checked_read(result):
     data = checked(result)["data"]
-    assert set(data) == {"bag", "letters", "peers", "records", "next_before"}
+    assert set(data) == {"bag", "letters", "peers", "records", "silent", "next_before"}
     assert type(data["letters"]) is int and data["letters"] >= 0
     assert data["next_before"] is None or type(data["next_before"]) is int
+    held = {peer["name"] for peer in data["peers"]}
+    for name in data["silent"]:
+        assert set(name) == {"name", "letter", "at", "minutes"} and name["name"] in held
+        assert type(name["letter"]) is int and 1 <= name["letter"] <= data["letters"]
+        assert name["minutes"] is None or (type(name["minutes"]) is int and name["minutes"] >= 0)
     for row in data["records"]:
         fields = {"n", "at", "kind"}
         if row["kind"] in {"join", "leave"}:
@@ -82,8 +97,10 @@ def checked_read(result):
             fields |= {"limit"}
         else:
             assert row["kind"] == "letter"
-            fields |= {"from", "to", "body", "letter", "final"}
+            fields |= {"from", "to", "body", "letter", "final", "re", "ctx"}
             assert type(row["final"]) is bool
+            assert row["re"] is None or (type(row["re"]) is int and 1 <= row["re"] < row["letter"])
+            checked_tree(row["ctx"])
         assert set(row) == fields
     return data
 
@@ -187,8 +204,18 @@ def test_sdk_stdio_catalog_and_readonly_empty_inventory(wire, mode):
             tools = {tool.name: tool for tool in (await client.list_tools()).tools}
             assert set(tools) == {"postbag_join", "postbag_leave", "postbag_send", "postbag_read", "postbag_bags"}
             assert set(tools["postbag_join"].input_schema["properties"]) == {"name", "bag"}
-            assert set(tools["postbag_send"].input_schema["properties"]) == {"to", "body", "bag", "final"}
-            assert set(tools["postbag_read"].input_schema["properties"]) == {"bag", "limit", "before"}
+            assert set(tools["postbag_send"].input_schema["properties"]) == {"to", "body", "bag", "final", "re"}
+            assert set(tools["postbag_read"].input_schema["properties"]) == {"bag", "limit", "before", "unanswered"}
+            answers = tools["postbag_send"].input_schema["properties"]["re"]
+            assert answers["default"] is None
+            assert sorted(answers["anyOf"], key=str) == [{"minimum": 1, "type": "integer"}, {"type": "null"}]
+            assert tools["postbag_read"].input_schema["properties"]["unanswered"]["type"] == "boolean"
+            assert tools["postbag_read"].input_schema["properties"]["unanswered"]["default"] is False
+            guidance = " ".join(tools["postbag_send"].description.split())
+            # Where the writer decides what to write: point at the material, quote the human.
+            assert "Point at the material instead of retelling it" in guidance
+            assert "name the commit or range, the paths and the log or test output" in guidance
+            assert "quote the human's request word for word when you delegate" in guidance
             assert set(tools["postbag_bags"].input_schema["properties"]) == {"limit", "offset"}
             assert tools["postbag_send"].input_schema["properties"]["final"]["type"] == "boolean"
             assert tools["postbag_send"].input_schema["properties"]["final"]["default"] is False
@@ -342,8 +369,12 @@ def test_read_pagination_and_inventory_redact_endpoint_fields(wire):
             assert inventory_data["version"] == importlib.import_module("postbag").__version__
             assert inventory_data["total"] == 1
             row = inventory_data["bags"][0]
-            assert set(row) == {"bag", "letters", "last_letter", "peers"}
+            assert set(row) == {"bag", "letters", "last_letter", "peers", "silent"}
             assert row["letters"] == 3
+            waiting = row["silent"][0]["minutes"]
+            assert type(waiting) is int and waiting > 0
+            assert row["silent"] == [{"name": "bob", "letter": 3, "at": "2026-09-30T10:00:00+00:00", "minutes": waiting}]
+            assert results[0].structured_content["data"]["silent"][0]["letter"] == 3
             for result in (*results, inventory):
                 output = wire_text(result)
                 for secret in (THREAD_A, FAKE_TOKEN, secret_socket, CLAUDE_CONVERSATION):
@@ -730,7 +761,8 @@ def test_concurrent_calls_keep_bags_and_callers_separate(wire):
             listed = {row["bag"]: row for row in inventory["data"]["bags"]}
             assert set(listed) == {"alpha", "beta"}
             for row in listed.values():
-                assert set(row) == {"bag", "letters", "last_letter", "peers"}
+                assert set(row) == {"bag", "letters", "last_letter", "peers", "silent"}
+                assert (row["silent"] is None) is (row["peers"] is None)
                 assert row["letters"] is None or type(row["letters"]) is int
                 assert row["peers"] in (None, [{"name": "ada", "vendor": "codex"}, {"name": "bob", "vendor": "codex"}])
             assert inventory["ok"] is (not inventory["data"]["errors"])

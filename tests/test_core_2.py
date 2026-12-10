@@ -408,7 +408,7 @@ def test_a_legacy_ledger_numbers_letters_cumulatively_and_is_never_rewritten(bag
     assert "   6  2026-09-08T10:00:05+02:00  open   5 letters (history)" in out
     assert "   8  2026-09-08T10:00:07+02:00  3      @ada -> @bob" in out
 
-    listed, counts, _, problems = bag.inventory()
+    listed, counts, _, problems, _ = bag.inventory()
     assert problems == [] and counts == {"letters": 1, "empty": 0, "unavailable": 0}
     assert listed == [(expected_bag_label(), 3, "2026-09-08T10:00:07+02:00", [("ada", "claude"), ("bob", "codex")])]
 
@@ -426,7 +426,7 @@ def test_a_legacy_ledger_numbers_letters_cumulatively_and_is_never_rewritten(bag
 # envelope verbatim -------------------------------------------------------------
 
 def shell_command(label):
-    return f"postbag --bag {label} send @ada -"
+    return f"postbag --bag {label} send @ada --re 1 -"
 
 
 @pytest.mark.parametrize("label", ["default", "review"])
@@ -446,7 +446,7 @@ def test_envelope_verbatim_for_a_named_or_default_bag(bag, be, tmp_path, monkeyp
         "\n"
         "Please review.\nTwo lines.\n"
         "\n" + FOOTER +
-        f"If you have Postbag MCP tools, call postbag_send with bag {label} and to @ada.\n"
+        f"If you have Postbag MCP tools, call postbag_send with bag {label}, to @ada and re 1.\n"
         "Otherwise reply with:\n"
         f"{shell_command(label)} <<'POSTBAG'\n" + HEREDOC
     )
@@ -499,8 +499,8 @@ def test_inventory_rows_and_counts_shape(bag, be, tmp_path, monkeypatch):
     bag.main(["--bag", "quiet", "join", "codex", "bob"])
     broken = tmp_path / "home" / ".postbag" / "bags" / "broken.jsonl"
     broken.write_text("not json\n", encoding="utf-8")
-    listed, counts, resumptions, problems = bag.inventory()
-    last = bag.records()[-1]["at"]
+    listed, counts, resumptions, problems, silent = bag.inventory()
+    first, last = (rec["at"] for rec in bag.records()[-2:])
     assert listed == [
         ("default", 2, last, [("ada", "claude"), ("bob", "codex")]),
         ("broken", None, "-", None),
@@ -508,6 +508,7 @@ def test_inventory_rows_and_counts_shape(bag, be, tmp_path, monkeypatch):
     ]
     assert counts == {"letters": 1, "empty": 1, "unavailable": 1}
     assert resumptions == {"default": [("ada", None)], "quiet": []}
+    assert silent == {"default": [("ada", 1, first)], "quiet": []}  # the final letter 2 asks ada for nothing
     assert len(problems) == 1 and "broken" in problems[0]
 
 

@@ -11,6 +11,7 @@ import postbag
 @pytest.fixture
 def isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.chdir(tmp_path)  # the CLI asks git about its directory: never the developer's checkout
     monkeypatch.delenv("POSTBAG_LEDGER", raising=False)
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     for fields in postbag.SESSION.values():

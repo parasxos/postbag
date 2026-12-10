@@ -4,6 +4,73 @@ All notable changes to postbag are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+A letter can name the letter it answers. `read` and `bags` say which names
+have gone silent and which letters nobody answered. A letter sent from a
+shell says which git working tree it was written in. Existing bags need no
+migration, and a 2.3 reader still reads a 2.4 bag. Reconnect each running
+MCP server after upgrading to get the new tool arguments.
+
+### Added
+- `send --re N` and MCP `re` name the earlier letter in the same bag that
+  the recipient sent to the sender, by the two names that letter records.
+  Anything else refuses before transport and ledger write. The reply
+  instructions of every ordinary letter fill it in, and the first line of
+  an answer ends ", answering letter N."
+- `read` and `bags` name each registered name that has not written since
+  the last letter to it that was not final: "@ada has not written since
+  letter 12, 14 min ago." MCP read data and inventory rows carry the same
+  fact as `silent`. It is derived from the ledger and stored nowhere. It is
+  not a delivery state, and Postbag never reminds, resends, retries or
+  times out.
+- `read --unanswered` and MCP `unanswered=true` keep the letters that are
+  not final and that no later letter names in `re`.
+- A letter sent with the CLI from a git working tree carries one line after
+  the first: "Written in /Users/me/repo on main at 374b592c1a2b, with
+  uncommitted changes." The record keeps it as `ctx`, with the full commit
+  id. Git answers within one second or the letter says nothing, and absence
+  means not checked, never clean. A letter sent over MCP carries no such
+  line, because no host tells the server where the calling session works:
+  Claude Code keeps a session's server when the session moves to another
+  tree, and the Codex app can serve several threads from one server.
+
+### Changed
+- The `postbag_send` description, `send --help`, the MCP instructions and
+  the README ask the writer to point at commits, paths and logs instead of
+  retelling them, and to quote the human's request when delegating. The
+  `postbag_send` description also asks for the tree, the branch and the
+  commit in the body, since its letters carry no working tree line.
+- MCP send receipts add `re`. Read records add `re` and `ctx`. Read data
+  and inventory rows add `silent`.
+- `postbag.inventory()` returns the silent names as a fifth value.
+
+### Compatibility
+- `re` and `ctx` are optional letter fields, and no record kind is new. A
+  2.3 reader reads a 2.4 bag and shows neither field. A present field in
+  another shape, or an `re` that names no earlier letter from the recipient
+  to the sender, refuses the ledger.
+- The worker protocol is 3. A 2.4 server starts no 2.3 worker, which would
+  drop `re` and submit a letter that should have refused. It reports a
+  failed worker and says to reconnect.
+- A 2.4 worker still serves a server that was running before the upgrade.
+  That session keeps its 2.3 tools, without `re` and `unanswered`, until
+  its server is reconnected. A reply sent with them names no letter and
+  never clears the unanswered view.
+
+### Security
+- The CLI's `send` runs two read-only git commands in the shell's directory
+  before it takes the ledger lock, with the file system monitor, optional
+  locks, lazy fetching and prompts off. Git can still run a program that
+  the repository's own configuration names, as the user of that shell.
+  Git's environment holds no door variable and none of the shell's
+  overrides of its repository or work tree. No argument names a directory,
+  a branch or a commit.
+- A send over MCP runs no git, so nothing that a repository configures runs
+  outside the agent's command sandbox.
+- The working tree line is the sender's statement. The recipient's Postbag
+  verifies none of it.
+
 ## [2.3.0] - 2026-10-03
 
 Clarifies peer authorization and send outcomes. Each letter reminds its

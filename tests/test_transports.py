@@ -146,7 +146,7 @@ def test_send_returns_submission_metadata_without_body_or_credentials(joined, wa
     result = joined.send("codex", "one recorded submission", final=final, wait=wait)
     assert result == {
         "bag": str(joined.ledger_path()), "from": "claude", "to": "codex", "record": 3,
-        "letter": 1, "final": final, "submission_state": "submitted",
+        "letter": 1, "final": final, "re": None, "submission_state": "submitted",
     }
 
 
@@ -213,7 +213,7 @@ def test_buffered_append_failure_preserves_submission_warning_after_close(tmp_pa
 
     result = subprocess.run(
         [sys.executable, "-c", runner, str(Path(postbag.__file__).resolve())],
-        env=environment, capture_output=True, text=True, timeout=5,
+        env=environment, cwd=tmp_path, capture_output=True, text=True, timeout=5,
     )
 
     assert result.returncode != 0
