@@ -15,7 +15,8 @@ Each selected bag, `~/.postbag/ledger.jsonl` by default, a named bag under
 `~/.postbag/bags`, or a custom path from `--bag` or `POSTBAG_LEDGER`, holds
 every letter body and every registered door: each Codex thread id, and each
 Claude messaging socket path and session token. Several doors of one vendor
-can be registered. New ledger files use `0600` and new state directories
+can be registered. A letter sent with the CLI from a git working tree also
+records that tree's path, branch and commit. New ledger files use `0600` and new state directories
 `0700`. Existing file and directory modes are preserved. Every mutation
 refuses an existing ledger that grants group or other access or lacks owner
 read and write permissions, before parsing, contacting a door or appending.
@@ -23,9 +24,11 @@ Anyone who can read that file can submit messages to its registered Claude
 inboxes. The recipient's policy still governs acceptance.
 
 `postbag read` and `postbag bags` hide door credentials and print registered
-names and vendors on purpose. Inventory also shows recorded letter counts and
-last recorded letter timestamps, but no letter bodies. It reads ledgers
-without contacting sessions. Registration does not establish liveness.
+names and vendors on purpose. `read` prints each letter's working tree with it.
+Inventory also shows recorded letter counts, last recorded letter timestamps
+and the names that have not written since a letter to them, but no letter
+bodies. It reads ledgers without contacting sessions. Registration does not
+establish liveness, and silence does not establish that a letter was lost.
 
 `bags --resume` explicitly shows Claude conversation IDs recorded at `join`,
 with commands to reopen saved history. They are navigation metadata, not
@@ -49,6 +52,17 @@ role. Claude Code may classify peer origin and apply its own inbound policy.
 The envelope guidance does not change those controls. It is a model instruction,
 not an enforced permission check or a boundary against prompt injection.
 
+An envelope can say which git working tree the letter was written in and
+which letter it answers. Both come from the sender's side. The tree is what
+git answered in the sender's shell when the letter was submitted, and the
+recipient's Postbag checks none of it. It says where that shell stood, which
+need not be the tree the letter is about. `re` is checked against the
+ledger, so it names a real letter from the recipient to the sender. It
+proves nothing about what the answer contains, and it does not prove that
+the answering session received that letter: a session that takes the name
+later can read the bag and answer. Treat both as pointers to verify, like a
+path or a commit named in a body.
+
 Version 2.0 has no letter budget or rate limit. The ordinary footer asks for
 replies that advance the task. A final letter asks for no reply to that letter,
 even if its body asks for one. Both are instructions to a model. They are not
@@ -63,6 +77,17 @@ Recipient inbound policy can hold or refuse a letter where the host
 provides it. MCP body and page caps, worker-result depth checks and
 nonblocking MCP locks remain, as do native transport timeouts. The CLI does
 not apply MCP's body cap. These controls do not bound the correspondence.
+
+The CLI's `send` asks git about the shell's directory. It runs two read-only
+git commands there, close to `git status` typed in that directory, with the
+file system monitor, optional locks, lazy fetching and prompts turned off.
+Git can still run a program that the repository's own configuration names,
+such as a content filter. It runs as the user of that shell, inside whatever
+sandbox the shell is in. Git's environment holds none of the door's
+variables and none of the shell's overrides of its repository or work tree.
+Postbag gives git one second and takes the path, branch and commit only from
+its answer, never from an argument. A send over MCP runs no git, so nothing
+that a repository configures runs outside the agent's command sandbox.
 
 Ending a Claude process closes its inbox. Closing a Codex client can leave
 its persisted thread available for queued letters. Making a ledger unwritable

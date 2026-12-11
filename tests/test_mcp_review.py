@@ -469,15 +469,15 @@ def test_unreadable_named_bags_yield_incomplete_inventory_with_healthy_rows(wire
             rows = {row["bag"]: row for row in data["bags"]}
             assert data["total"] == 4 and data["next_offset"] is None
             assert rows["healthy"] == {"bag": "healthy", "letters": 1, "last_letter": "2026-09-30T10:00:00+00:00",
-                                       "peers": [{"name": "ada", "vendor": "codex"}]}
+                                       "peers": [{"name": "ada", "vendor": "codex"}], "silent": []}
             assert rows["default"]["peers"] == [] and rows["default"]["letters"] == 0
             for label in unreadable:
-                assert rows[label]["letters"] is None and rows[label]["peers"] is None
+                assert rows[label]["letters"] is None and rows[label]["peers"] is None and rows[label]["silent"] is None
             assert len(data["errors"]) >= len(unreadable)
             assert all(isinstance(problem, str) and problem for problem in data["errors"])
             assert THREAD_A not in wire_text(result)
             assert "private inventory body" not in wire_text(result)
-            assert all(set(row) == {"bag", "letters", "last_letter", "peers"} for row in rows.values())
+            assert all(set(row) == {"bag", "letters", "last_letter", "peers", "silent"} for row in rows.values())
             checked(await client.call_tool("postbag_read", {"bag": "healthy"}))
     asyncio.run(exercise())
     assert wire.calls() == []

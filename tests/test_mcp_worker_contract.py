@@ -115,7 +115,7 @@ async def fixture_worker_session(wire, tmp_path, response, operation="send"):
     worker = tmp_path/'fixture-worker.py'
     worker.write_text(
         'import base64,json,sys\n'
-        'assert sys.argv[1:] == ["--worker-v2"]\n'
+        'assert sys.argv[1:] == ["--worker-v3"]\n'
         f'sys.path.insert(0,{str(SERVER_SCRIPT.parent)!r})\n'
         'import postbag_mcp as real\n'
         'request=json.load(sys.stdin)\n'

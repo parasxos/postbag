@@ -145,7 +145,7 @@ def test_a_legacy_ledger_with_a_surrogate_body_still_reads_inventories_joins_and
     bag.ledger_path().chmod(0o600)
     assert [rec["body"] for rec in bag.records() if rec["kind"] == "letter"] == ["a\udcffb"]
     assert bag.Snapshot(bag.records()).letters == 1
-    listed, counts, _, problems = bag.inventory()
+    listed, counts, _, problems, _ = bag.inventory()
     assert problems == [] and counts["letters"] == 1
     assert listed[-1][:2] == (expected_bag_label(), 1)
     be("codex")
@@ -268,9 +268,9 @@ def test_the_envelope_offers_the_mcp_tool_for_a_named_or_default_bag(bag, be, tm
     text = bag.KNOCKED[0][2]
     assert text == (
         f"Letter 1 from @claude to @codex via postbag (bag {label}).\n{GUIDANCE}\n\nhello\n\n" + FOOTER +
-        f"If you have Postbag MCP tools, call postbag_send with bag {label} and to @claude.\n"
+        f"If you have Postbag MCP tools, call postbag_send with bag {label}, to @claude and re 1 (without re if the tool has none).\n"
         "Otherwise reply with:\n"
-        f"postbag --bag {label} send @claude - <<'POSTBAG'\n" + HEREDOC_TAIL
+        f"postbag --bag {label} send @claude --re 1 - <<'POSTBAG'\n" + HEREDOC_TAIL
     )
 
 
@@ -281,7 +281,7 @@ def test_the_envelope_for_a_path_bag_keeps_the_shell_reply_only(joined):
     assert text == (
         f"Letter 1 from @claude to @codex via postbag (bag {expected_bag_label()}).\n{GUIDANCE}\n\nhello\n\n" + FOOTER +
         "If it needs an answer, reply with:\n"
-        f"{expected_bag_command('send @claude -')} <<'POSTBAG'\n" + HEREDOC_TAIL
+        f"{expected_bag_command('send @claude --re 1 -')} <<'POSTBAG'\n" + HEREDOC_TAIL
     )
 
 

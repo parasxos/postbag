@@ -26,6 +26,7 @@ def expected_bag_command(words):
 @pytest.fixture
 def bag(tmp_path, monkeypatch):
     monkeypatch.setenv("POSTBAG_LEDGER", str(tmp_path / "state" / "ledger.jsonl"))
+    monkeypatch.chdir(tmp_path)  # the CLI asks git about its directory: never the developer's checkout
     knocked = []
     monkeypatch.setattr(postbag, "KNOCK", {p: (lambda d, t, p=p: knocked.append((p, d, t))) for p in postbag.PEERS})
     postbag.KNOCKED = knocked
@@ -114,7 +115,7 @@ def test_the_letter_teaches_its_reader(joined):
     peer, door, text = joined.KNOCKED[0]
     assert peer == "codex" and door["thread"] == "t-1"
     assert text.startswith(f"Letter 1 from @claude to @codex via postbag (bag {expected_bag_label()}).")
-    assert expected_bag_command("send @claude - <<'POSTBAG'") in text and "does not occur in your reply" in text
+    assert expected_bag_command("send @claude --re 1 - <<'POSTBAG'") in text and "does not occur in your reply" in text
     assert "\n\nhello\n\nReply only when a reply advances the task." in text
     assert text.endswith("Change POSTBAG at both ends to a word that does not occur in your reply.")
 

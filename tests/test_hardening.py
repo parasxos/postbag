@@ -43,11 +43,14 @@ def cli(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
     base["HOME"] = str(home)
+    # send asks git about its directory, so that directory must never be the developer's checkout.
+    base["GIT_CEILING_DIRECTORIES"] = f"{tmp_path}{os.pathsep}{tmp_path.parent}"
 
     def environment(peer=None, extra=None):
         return {**base, **SESSION_VARS.get(peer, {}), **(extra or {})}
 
     def run(*args, peer=None, extra=None, **kwargs):
+        kwargs.setdefault("cwd", tmp_path)
         return subprocess.run(
             [sys.executable, str(SCRIPT), *args],
             env=environment(peer, extra), capture_output=True, text=True,
@@ -56,6 +59,7 @@ def cli(tmp_path):
 
     run.ledger = ledger
     run.environment = environment
+    run.cwd = tmp_path
     return run
 
 
@@ -359,7 +363,7 @@ def test_codex_door_passes_the_body_as_one_argument(cli, fake_codex, same_vendor
     )
     assert f"\n\n{body}\n\nReply only when a reply advances the task." in content
     assert "needs no answer.\nIf it needs an answer, reply with:\n" in content
-    assert f"postbag --bag '{cli.ledger}' send @{sender_name} - <<'POSTBAG'" in content
+    assert f"postbag --bag '{cli.ledger}' send @{sender_name} --re 1 - <<'POSTBAG'" in content
     assert rows(cli.ledger)[-1]["body"] == body
 
 
@@ -444,7 +448,7 @@ def test_nonblocking_mutations_refuse_a_busy_ledger_before_delivery(cli, operati
         fcntl.flock(holder, fcntl.LOCK_EX)
         result = subprocess.run(
             [sys.executable, "-c", runner, str(SCRIPT), operation], env=cli.environment("claude"),
-            capture_output=True, text=True, timeout=3,
+            cwd=cli.cwd, capture_output=True, text=True, timeout=3,
         )
     assert_ok(result)
     refusal = json.loads(result.stdout)
@@ -474,7 +478,7 @@ def test_inventory_returns_data_without_output_or_credential_fields(tmp_path, mo
     assert postbag.inventory() == (
         [("default", 0, "-", [("ada", "claude")])],
         {"letters": 0, "empty": 1, "unavailable": 0},
-        {"default": [("ada", conversation)]}, [],
+        {"default": [("ada", conversation)]}, [], {"default": []},
     )
     captured = capsys.readouterr()
     assert captured.out == captured.err == ""
@@ -494,7 +498,7 @@ def test_concurrent_cli_sends_get_consecutive_numbers_in_ledger_order(cli, fake_
             extra = {} if reverse else sender_extra
             processes.append(subprocess.Popen(
                 [sys.executable, str(SCRIPT), "send", target, f"body-{number}"],
-                env=cli.environment(sender, {**fake_codex, **extra}),
+                env=cli.environment(sender, {**fake_codex, **extra}), cwd=cli.cwd,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             ))
         results = [process.communicate(timeout=10) for process in processes]

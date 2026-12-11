@@ -44,6 +44,18 @@ MCP wire tests require the optional `mcp` extra and skip without it.
 - The envelope text in `envelope()` is the protocol the agents follow.
   Change it and its tests together. `final` is a strict Boolean and an advisory
   request not to reply to that letter. It must not disable later explicit sends.
+- `re` and `ctx` are optional letter fields, written only when present and
+  checked strictly when read. `re` is checked under the lock, and again on
+  every replay, against the two names that the answered letter records.
+  Silence and the unanswered view are derived on every read and never
+  stored. Neither may say or imply that a letter was not delivered, and
+  nothing may remind, resend, retry or time out.
+- Only the CLI asks git, about its shell's directory, before the ledger lock
+  and never under it. The MCP server and its workers never ask git, because
+  no host says where a calling session works. No argument a model writes may
+  name a directory, a branch or a commit. A letter carries no `ctx` when git
+  did not answer, and no `dirty` when the change check did not finish. Never
+  report an unchecked tree as clean.
 - Never print door credentials. Inventory also excludes letter bodies.
 - `leave` withdraws the caller's current name under the same lock as `send`.
   It creates nothing and contacts no native door. Replay requires that the
@@ -99,6 +111,11 @@ Commit subjects are short and imperative.
    its tool catalog matches `postbag-mcp`, and perform the two-way, final,
    and later ordinary letter checks above through that launcher. Successful
    initialization alone does not establish native acceptance.
+   For 2.4, observe an answer in each direction that names its letter with
+   `re`. From a session started inside a git working tree, send once with
+   the MCP tool and once with the CLI, and confirm that only the CLI letter
+   carries the working tree line. Test both actual 2.3/2.4 parent and worker
+   pairings, and read the bag with an installed 2.3 reader.
 4. `git tag -a v<version> -m "Release <version>"` then
    `git push origin v<version>`. The release
    workflow builds the wheel and sdist, checks them, publishes a GitHub

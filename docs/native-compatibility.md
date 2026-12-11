@@ -1,5 +1,125 @@
 # Native compatibility checks
 
+## 11 December 2026: installed 2.4.0 release candidate
+
+A clean wheel built from an archive of
+`1a97642e9b14477593b859e6938ce0a557df130a` passed the native gate on its
+third and fourth executions. The first two failed on the harness, not on
+the candidate. The first queued four letters for one resumed Codex turn.
+That turn took one, the exiting process cut the turn that the next letter
+started, and the other two had not arrived when the run was stopped. The
+second ran to its end with 51 checks passed and 6 failed, all six because
+the harness took Claude Code's quick answer for the letter just sent. The
+third and the fourth each passed all 57 checks, and this record describes
+the fourth. Both fresh hosts used the installed `postbag mcp` launcher from
+one isolated venv. Package and runtime versions were `2.4.0`. The installed
+modules matched the archive and the wheel before the run and after it.
+
+The run used macOS **27.3**, build **26C60**, Python **3.14.6** and MCP SDK
+**2.3.0**. Codex CLI **0.177.1** reported `gpt-6.2-sol`. Claude Code
+**2.1.345** reported `claude-sonnet-5-5`. Every Postbag process had a
+private home, so both bags were private. The unwrapped native `codex queue`
+used the personal `CODEX_HOME` and reached two disposable persisted
+threads, which were archived afterwards. No `--remote` override or queue
+wrapper was used.
+
+Codex ran as `codex exec`, one process per harness invocation. Each of the
+eight letters to Codex began a turn that the queue started. For six of them
+the harness resumed the thread, its prompt "Continue." joined that turn, and
+the turn completed. The other two were answers that Claude Code sent while the
+`codex exec` process that had asked for them was finishing its turn: letter
+9, and the reply in the upgrade bag. The queue started a turn with each as
+soon as that turn completed, and the exiting process interrupted it within
+milliseconds, before the model wrote anything. Both envelopes are whole in
+the rollouts, and the upgrade thread's model reported the reply in its next
+turn. Delivery into a running interactive Codex client and native Linux
+delivery were not tested.
+
+| Check | Observed result |
+|---|---|
+| Answers name their letter | Five replies sent by the models carried `re`: letters 2 and 7 from Codex and letters 3, 9 and 11 from Claude Code. No prompt mentioned `re`. Claude Code sent letters 9 and 11 in turns that the incoming letters started. A sixth letter got `--re` from the harness's own CLI command. |
+| Envelopes | Each receiving session's own record held its envelopes whole, 13 in all. The 8 inputs in the Codex rollouts equalled the text in CONCEPT.md character for character, with nothing before or after. The 5 in the Claude Code transcripts equalled it between the one line that Claude Code puts before a peer message and one fixed notice of 543 characters after it. Each envelope named the letter it answers, where it answers one, and each reply instruction gave the letter's own number. |
+| Working tree line | The Claude Code session started inside a git working tree. Its letters sent with the MCP tool recorded no tree and arrived without the line. Three letters sent with the CLI from its shell recorded the tree where the session started on `main`, a linked worktree on `side`, and that worktree with a changed tracked file. Codex recorded each with the matching line as the second line of its envelope. |
+| Silence and unanswered | After letter 1, `postbag_read` listed the recipient in `silent` and gave null `re` and `ctx` for the letter, and the CLI printed the sentence. At the end, `read --unanswered` and `postbag_read` with `unanswered` each listed letters 3, 4, 5, 9 and 11, the five that were not final and that no later letter named. |
+| Final letter | Codex answered letter 6 with a final letter. Its envelope carried no reply command. After the recipient turn completed, 30.2038 seconds passed with no recipient send attempt or ledger change. The host stayed alive. |
+| Leave, refusal and rejoin | MCP leave withdrew the Codex name. The next send to it returned `refused` and `not_submitted`, gave the departure time that the ledger holds and left the ledger bytes unchanged. After an explicit instruction to rejoin, the returning Codex name wrote first with letter 10, Claude Code answered with letter 11, and Codex recorded it in a turn that completed. |
+| Accounting | 15 contiguous records: three joins, one leave and 11 letters. |
+| Upgrade under a running server | A Claude Code host started its server from a venv that reported the released 2.3.0. That venv was upgraded in place to the candidate wheel while the host ran. A 2.4.0 session then sent it a letter, whose envelope says to leave `re` out if the tool has none. The host made one send, without `re`, and it was submitted. Asked afterwards, its model listed the parameters of its send tool as `to`, `body`, `final` and `bag`. This run did not identify the server process. That the 2.3.0 server was still the one answering is inferred in this run. The next row observes that pairing directly. |
+| Both pairings without a model | Through an MCP SDK client and a stand-in queue command. Upgrade: a server started from an installed 2.3.0 whose two modules equalled the files of the `v2.3.0` tag byte for byte. It reported version 2.3.0 and a send tool without `re`. After the candidate was installed over it, the same process, by pid and start time, still offered the same catalog. A reply without `re` was submitted and recorded without `re`, and its envelope equalled the candidate's text. A send with `re` was refused as `invalid_input` and `not_submitted`, with nothing recorded or queued. A read answered with both letters. Downgrade: a 2.4.0 server whose files were replaced by the released 2.3.0 returned `worker_failed` for a send with `re`, for a send without it and for a read. Each message said to reconnect. Both sends reported an unknown outcome. Nothing was recorded or queued. |
+| Released reader | The released 2.3.0 CLI, from the venv that reported 2.3.0, read the first bag, whose letters carry `re` and `ctx`. It showed all 11 letters with their bodies, exited 0 and left the bytes unchanged. |
+| Launchers | `postbag mcp` and `postbag-mcp` offered one identical catalog of five tools, with `re` on send and `unanswered` on read. Each returned an empty private inventory that named version 2.4.0. |
+| Cleanup | Both Claude Code hosts exited 0 when their input closed. Both Codex threads were archived. |
+
+What a host received was read from the record that host keeps of the
+receiving session. In a Codex rollout each letter is a user message in a
+turn that the queue started. In a Claude Code transcript it is a user
+message whose origin is marked `peer` from `unknown`. No other
+classification was observed. The replies with `re` show that these two
+models used the number their envelope gave. They are not a test of other
+models. The tree line was observed arriving at Codex only. The final-letter
+window describes this run, not general loop prevention. Leave did not test
+recall of queued letters.
+
+A letter sent over MCP carries no tree line because of what was observed on
+10 December 2026 with Claude Code 2.1.341 and Codex CLI 0.173.0. Claude Code
+started each stdio server in the directory where its session started. That
+held for 14 running sessions and one headless probe, and a session that
+later entered another worktree kept its server. `codex exec -C` started the
+server in the directory it named. The Codex app ran one shared app server,
+and its single `postbag-mcp` process stood in the checkout of a repository
+unrelated to most of its threads. Neither host sent a directory with a tool
+call. A `roots/list` request made from inside a tool call failed with both.
+
+Codex ran with `--ignore-user-config`, a read-only command sandbox and the
+five Postbag tools approved on the command line. Both Codex fixtures still
+received the text of the global `AGENTS.md` of the personal `CODEX_HOME`,
+which does not mention Postbag. Their turns recorded
+`approval_policy: on-request`, and every `codex exec` run warned that it
+rejects approval requests at once, so the tools ran on the explicit
+approvals. Claude Code was launched with
+`--permission-mode manual`, an allow list and only this MCP server, and
+reported `permissionMode: default`. The harness passed empty Claude setting
+sources and no `crossSessionInbound` setting. The value in effect was not
+recorded. Preauthorized fixture tools and one fixture shell command
+required no human prompt. The harness itself wrote under its scratch
+directory, used the package installer's cache and archived the two Codex
+threads. It took no inventory of personal configuration before and after
+the run. Both hosts used their existing logins and wrote their session
+records. They could write their usual caches and telemetry.
+
+The harness was written for this release. It does not derive from the 2.3.0
+harness, which was not at hand. It repeats that gate's checks of delivery,
+the final-letter window, leave, refusal, rejoin and cleanup. It adds the
+checks of `re`, whole envelopes, the tree line, silence, the unanswered view
+and the upgrade. A second script made the checks that need no model.
+
+An independent audit checked this record against raw events, rollouts,
+transcripts, ledger records and candidate files. It found no defect in the
+candidate. It found an earlier form of this record wrong on how two letters
+reached Codex and too broad in a few claims, and those are corrected here.
+It also found that the harness compared loosely in places. The harness
+accepted an envelope followed by more text, searched a whole rollout and
+every transcript of a project, and sampled the unanswered view, the
+released reader's output and the refusal message instead of comparing them
+whole. A third script therefore read the retained evidence of the run
+again. It compares each envelope, the reader's output and the refusal whole
+and counts what it finds. It does not enforce every observation in this
+section. It passes on a faithful copy of the evidence and fails on each of
+21 altered copies. The second script gained the upgrade pairing and ran
+again.
+
+Candidate provenance:
+
+```text
+wheel          49edbb6eded261b244f167bff85e3c479d7c75bd4d6a3e0365d9b42b7e6b7e66
+postbag.py     40615ab0359c79cb94a0ccc1b9f513d637c4d4c68df4c7f88a6536b4c16b45ed
+postbag_mcp.py af5e000258f9bb17cc7557115a862eb8153c8e7bd769ac8551f1648ef5fb0f8e
+harness        f85c113efb2ecf5bbf0d9bca6bc6225ee4673b108b6d633f73854fe8348cebaf
+checks         2f4c0f081b66440110104a5ac3a38075de80c6438a73a192df9c3765a85eff9c
+reread         6defa581ccb8ac75ae0ff0e492a3dc7c66472d0f0dcb39147e729bbe3236a211
+reread test    830ea238376b5a9567373d0b8f9eba9ecfc25358ecd0b854a3d848e4b5a01894
+```
+
 ## 3 October 2026: installed 2.3.0 release candidate
 
 A clean wheel built independently from archive

@@ -254,8 +254,8 @@ def test_a_leave_the_door_does_not_hold_makes_read_send_and_bags_refuse(bag, be,
     assert expected in str(refusal(bag.leave))
     be("claude")
     assert expected in str(refusal(lambda: bag.join("claude", "ada")))
-    listed, counts, _, problems = bag.inventory()
-    assert listed == [(expected_bag_label(), None, "-", None)]
+    listed, counts, _, problems, silent = bag.inventory()
+    assert listed == [(expected_bag_label(), None, "-", None)] and silent == {}
     assert counts == {"letters": 0, "empty": 0, "unavailable": 1}
     assert len(problems) == 1 and expected in problems[0]
     assert bag.KNOCKED == [] and bag.ledger_path().read_text(encoding="utf-8") == original
@@ -402,7 +402,8 @@ def test_leave_changes_neither_the_letter_count_nor_record_numbers(joined, be, c
     joined.read(2)
     out = capsys.readouterr().out.splitlines()
     assert out[0] == f"in bag {expected_bag_label()}: @claude (claude), @codex (codex). 3 letters."
-    assert out[1].endswith("  join   @codex (codex)") and out[2].endswith("  3      @codex -> @claude")
+    assert out[1] == "@claude has not written since letter 3, less than a minute ago."
+    assert out[2].endswith("  join   @codex (codex)") and out[3].endswith("  3      @codex -> @claude")
 
 
 def test_leave_in_one_bag_leaves_another_untouched(bag, be, tmp_path, monkeypatch):
@@ -415,7 +416,7 @@ def test_leave_in_one_bag_leaves_another_untouched(bag, be, tmp_path, monkeypatc
     bag.main(["--bag", "review", "join", "codex", "bob"])
     be("claude")
     bag.main(["--bag", "review", "leave"])
-    listed, counts, resumptions, problems = bag.inventory()
+    listed, counts, resumptions, problems, _ = bag.inventory()
     assert problems == [] and counts == {"letters": 0, "empty": 2, "unavailable": 0}
     assert listed == [("default", 0, "-", [("ada", "claude")]), ("review", 0, "-", [("bob", "codex")])]
     assert [r["kind"] for r in rows(tmp_path / "home" / ".postbag" / "ledger.jsonl")] == ["join"]
@@ -444,12 +445,12 @@ def test_a_left_claude_peer_has_no_resume_command_and_no_inventory_row_entry(bag
     bag.main(["join", "claude", "ada"])
     be("codex")
     bag.main(["join", "codex", "bob"])
-    listed, _, resumptions, _ = bag.inventory()
+    listed, _, resumptions, _, _ = bag.inventory()
     assert listed == [("default", 0, "-", [("ada", "claude"), ("bob", "codex")])]
     assert resumptions == {"default": [("ada", "11111111-2222-3333-4444-555555555555")]}
     be("claude")
     bag.main(["leave"])
-    listed, counts, resumptions, problems = bag.inventory()
+    listed, counts, resumptions, problems, _ = bag.inventory()
     assert problems == [] and counts == {"letters": 0, "empty": 1, "unavailable": 0}
     assert listed == [("default", 0, "-", [("bob", "codex")])]
     assert resumptions == {"default": []}

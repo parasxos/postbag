@@ -1,7 +1,6 @@
 """Worker protocol compatibility over private subprocesses and real MCP stdio.
 
-The compact legacy fixture preserves the 1.4.0 argparse entry contract from
-4b66bac. It is deliberately not a second implementation of the old server.
+The compact fixtures reproduce the private worker options of 1.4 and 2.3.
 """
 
 import asyncio
@@ -28,8 +27,8 @@ import postbag_mcp
 
 CALLS = [
     ("join", {"name": "ada", "bag": "default"}),
-    ("send", {"to": "bob", "body": "protocol fixture", "bag": "default", "final": True}),
-    ("read", {"bag": "default", "limit": 20, "before": None}),
+    ("send", {"to": "bob", "body": "protocol fixture", "bag": "default", "final": True, "re": 9}),
+    ("read", {"bag": "default", "limit": 20, "before": None, "unanswered": True}),
     ("bags", {"limit": 50, "offset": 0}),
     ("leave", {"bag": "default"}),
 ]
@@ -77,7 +76,7 @@ def mismatch(output):
 
 
 def test_worker_protocol_has_an_explicit_major_version():
-    assert postbag_mcp.WORKER_PROTOCOL == 2
+    assert postbag_mcp.WORKER_PROTOCOL == 3
 
 
 @pytest.mark.parametrize("operation,arguments", CALLS)
@@ -93,6 +92,32 @@ def test_legacy_worker_mode_returns_a_pre_dispatch_refusal(wire, tmp_path, opera
     mismatch(completed.stdout)
     assert wire.path().read_bytes() == before
     assert wire.calls() == []
+
+
+def test_a_running_2_3_parent_is_still_served(wire, tmp_path):
+    """Its catalog has neither re nor unanswered, so its requests mean what they meant in 2.3.
+    An upgrade must not cut every running session off until its server is reconnected."""
+    seed_peers(wire)
+
+    def ask(operation, arguments, thread=THREAD_A):
+        completed = subprocess.run(
+            [sys.executable, "-E", "-s", str(SERVER_SCRIPT), "--worker-v2"],
+            input=json.dumps({"operation": operation, "arguments": arguments, "vendor": "codex"}).encode("ascii"),
+            capture_output=True, cwd=tmp_path, timeout=10,
+            env={**wire.environment, "CODEX_THREAD_ID": thread, "CODEX_SESSION_ID": thread},
+        )
+        assert completed.returncode == 0, completed.stderr
+        value = json.loads(completed.stdout.decode("ascii"))
+        assert value["ok"] is True, value
+        return value
+
+    sent = ask("send", {"to": "bob", "body": "from a 2.3 catalog", "bag": "default", "final": False})
+    assert sent["submission_state"] == "submitted" and sent["data"]["letter"] == 1 and sent["data"]["re"] is None
+    read = ask("read", {"bag": "default", "limit": 20, "before": None})
+    assert [row["kind"] for row in read["data"]["records"]] == ["join", "join", "letter"]
+    assert ask("bags", {"limit": 50, "offset": 0})["data"]["total"] == 1
+    assert ask("leave", {"bag": "default"}, THREAD_B)["data"]["name"] == "bob"
+    assert len(wire.calls()) == 1 and "re" not in wire.rows()[2]
 
 
 @pytest.mark.parametrize("input_bytes", [
@@ -138,18 +163,18 @@ def test_legacy_worker_refuses_without_waiting_for_stdin(wire, tmp_path):
 def test_new_parent_does_not_fall_back_to_a_legacy_worker(wire, tmp_path, operation, arguments):
     before = seed_peers(wire)
     attempts, dispatched = tmp_path / "argv.jsonl", tmp_path / "legacy-dispatch"
-    # These options match 1.4.0 main(). The dispatch marker would catch a
-    # fallback to --worker, which would silently lose the final argument.
+    # Falling back to either old entry could drop a required reply number.
     source = (
         "import argparse, json, sys\n"
         "from pathlib import Path\n"
         f"with open({str(attempts)!r}, 'a') as output:\n"
         "    output.write(json.dumps(sys.argv[1:]) + '\\n')\n"
         "parser = argparse.ArgumentParser(description='Postbag local MCP tools over stdio')\n"
-        "parser.add_argument('--version', action='version', version='postbag-mcp 1.4.0')\n"
+        "parser.add_argument('--version', action='version', version='postbag-mcp 2.3.0')\n"
         "parser.add_argument('--worker', action='store_true', help=argparse.SUPPRESS)\n"
+        "parser.add_argument('--worker-v2', action='store_true', help=argparse.SUPPRESS)\n"
         "args = parser.parse_args()\n"
-        "if args.worker:\n"
+        "if args.worker or args.worker_v2:\n"
         f"    Path({str(dispatched)!r}).write_text('legacy worker dispatched')\n"
     )
 
@@ -162,7 +187,7 @@ def test_new_parent_does_not_fall_back_to_a_legacy_worker(wire, tmp_path, operat
             assert "reconnect" in value["message"].lower()
             assert "unrecognized arguments" not in wire_text(response)
     asyncio.run(exercise())
-    assert [json.loads(line) for line in attempts.read_text().splitlines()] == [["--worker-v2"]]
+    assert [json.loads(line) for line in attempts.read_text().splitlines()] == [["--worker-v3"]]
     assert not dispatched.exists()
     assert wire.path().read_bytes() == before
     assert wire.calls() == []
@@ -175,7 +200,7 @@ def test_exit_two_without_json_remains_unknown(wire, tmp_path, after_submission)
         "import json, os, subprocess, sys\n"
         f"sys.path.insert(0, {str(SERVER_SCRIPT.parent)!r})\n"
         "import postbag_mcp as server\n"
-        "assert sys.argv[1:] == ['--worker-v2']\n"
+        "assert sys.argv[1:] == ['--worker-v3']\n"
         "request = json.load(sys.stdin)\n"
         "if request['operation'] == 'send':\n"
         f"    if {after_submission!r}:\n"
