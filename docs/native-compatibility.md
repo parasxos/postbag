@@ -1,5 +1,91 @@
 # Native compatibility checks
 
+## 11 December 2026: installed 2.4.0 release candidate
+
+A clean wheel built from an archive of
+`1a97642e9b14477593b859e6938ce0a557df130a` passed the native gate on its
+third and fourth executions. The first two stopped on the harness, not on
+the candidate. The first queued four letters for one resumed Codex turn,
+which takes one. In the second, the harness took Claude Code's quick answer
+for the letter just sent. The third passed. The fourth repeated it with
+every received envelope compared character for character, and this record
+describes that one. Both fresh hosts used the installed `postbag mcp`
+launcher from one isolated venv. Package and runtime versions were `2.4.0`.
+Installed modules matched the archive and wheel and remained unchanged
+throughout.
+
+The run used macOS **27.3**, build **26C60**, Python **3.14.6** and MCP SDK
+**2.3.0**. Codex CLI **0.177.1** reported `gpt-6.2-sol`. Claude Code
+**2.1.345** reported `claude-sonnet-5-5`. Every Postbag process had a
+private home, so both bags were private. The unwrapped native `codex queue`
+used the personal `CODEX_HOME` and reached two disposable persisted
+threads, which were archived afterwards. No `--remote` override or queue
+wrapper was used. Each letter to Codex waited in its thread's queue until
+the harness resumed that thread with the prompt "Continue.". Delivery into
+a running Codex client and native Linux delivery were not tested.
+
+| Check | Observed result |
+|---|---|
+| Answers name their letter | Five replies sent by the models carried `re`: letters 2 and 7 from Codex and letters 3, 9 and 11 from Claude Code. No prompt mentioned `re`. Claude Code sent letters 9 and 11 in turns that the incoming letters started. A sixth letter got `--re` from the harness's own CLI command. |
+| Envelopes | Each host's own record held every envelope whole, 13 in all: 8 in Codex rollouts and 5 in Claude Code transcripts. Each matched the text in CONCEPT.md character for character, with the letter it answers and the reply instruction that gives its own number. |
+| Working tree line | The Claude Code session started inside a git working tree. Its letters sent with the MCP tool recorded no tree and arrived without the line. Three letters sent with the CLI from its shell recorded the tree where the session started on `main`, a linked worktree on `side`, and that worktree with a changed tracked file. Codex recorded each with the matching line as the second line of its envelope. |
+| Silence and unanswered | After letter 1, `postbag_read` listed the recipient in `silent` and gave null `re` and `ctx` for the letter, and the CLI printed the sentence. At the end, `read --unanswered` and `postbag_read` with `unanswered` listed the same five letters, those that were not final and that no later letter named. |
+| Final letter | Codex answered letter 6 with a final letter. Its envelope carried no reply command. After the recipient turn completed, 30.2038 seconds passed with no recipient send attempt or ledger change. The host stayed alive. |
+| Leave, refusal and rejoin | MCP leave withdrew the recipient. The next send returned `refused` and `not_submitted`, included the departure time and preserved the ledger bytes. After an explicit instruction to rejoin, an ordinary round trip succeeded. |
+| Accounting | 15 contiguous records: three joins, one leave and 11 letters. |
+| Upgrade under a running server | A Claude Code host started its server from the released 2.3.0, installed from PyPI. Its venv was then upgraded in place to the candidate wheel. A 2.4.0 session sent it a letter, whose envelope says to leave `re` out if the tool has none. The host replied once with its 2.3 tool, without `re`, and the reply was submitted. |
+| Downgrade under a running server | Checked without a model, through an MCP SDK client and a stand-in queue command. A 2.4.0 server whose files were replaced by the released 2.3.0 returned `worker_failed` for a send with `re`, and failed a send without it and a read, with guidance to reconnect. The send reported an unknown outcome. Nothing was recorded or queued. |
+| Released reader | The released 2.3.0 CLI read the first bag, whose letters carry `re` and `ctx`. It showed all 11 letters, exited 0 and left the bytes unchanged. |
+| Launchers | `postbag mcp` and `postbag-mcp` offered one identical catalog of five tools, with `re` on send and `unanswered` on read. Each returned an empty private inventory that named version 2.4.0. |
+| Cleanup | Both Claude Code hosts exited 0 when their input closed. Both Codex threads were archived. |
+
+What a host received was read from the host's own record of its session:
+the Codex rollout and the Claude Code transcript, where each letter is a
+user message whose origin is marked `peer`. Claude Code placed its own
+notice about peer messages before and after each envelope. The replies with
+`re` show that these two models used the number their envelope gave. They
+are not a test of other models. The tree line was observed arriving at
+Codex only. The final-letter window describes this run, not general loop
+prevention. Leave did not test recall of queued letters.
+
+A letter sent over MCP carries no tree line because of what was observed on
+10 December 2026 with Claude Code 2.1.341 and Codex CLI 0.173.0. Claude Code
+started each stdio server in the directory where its session started. That
+held for 14 running sessions and one headless probe, and a session that
+later entered another worktree kept its server. `codex exec -C` started the
+server in the directory it named. The Codex app ran one shared app server,
+and its single `postbag-mcp` process stood in the checkout of a repository
+unrelated to most of its threads. Neither host sent a directory with a tool
+call. A `roots/list` request made from inside a tool call failed with both.
+
+Codex ran with `--ignore-user-config`, a read-only command sandbox and the
+five Postbag tools approved on the command line. Its turns recorded
+`approval_policy: on-request`. Claude was launched with
+`--permission-mode manual`, an allow list and only this MCP server, and
+reported `permissionMode: default`. `crossSessionInbound` was unset with
+empty Claude setting sources. Preauthorized fixture tools and one fixture
+shell command required no human prompt. Claude Code marked each letter's
+origin as `peer` from `unknown`. No other classification was observed. No
+personal configuration or installation changed. Both hosts used their
+existing logins and could write their usual caches, session records and
+telemetry.
+
+The harness was written for this release. It does not derive from the 2.3.0
+harness, which was not at hand. It repeats that gate's checks of delivery,
+the final-letter window, leave, refusal, rejoin and cleanup. It adds the
+checks of `re`, whole envelopes, the tree line, silence, the unanswered view
+and the upgrade. A second script made the checks that need no model.
+
+Candidate provenance:
+
+```text
+wheel          49edbb6eded261b244f167bff85e3c479d7c75bd4d6a3e0365d9b42b7e6b7e66
+postbag.py     40615ab0359c79cb94a0ccc1b9f513d637c4d4c68df4c7f88a6536b4c16b45ed
+postbag_mcp.py af5e000258f9bb17cc7557115a862eb8153c8e7bd769ac8551f1648ef5fb0f8e
+harness        f85c113efb2ecf5bbf0d9bca6bc6225ee4673b108b6d633f73854fe8348cebaf
+checks         df410d1e93b6a1f734325d277a5cb2f6afdd55e654ad42f39285a2f02dfad1cb
+```
+
 ## 3 October 2026: installed 2.3.0 release candidate
 
 A clean wheel built independently from archive
