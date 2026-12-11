@@ -4,7 +4,7 @@ All notable changes to postbag are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## [2.4.0] - 2026-12-14
+## [2.4.0] - 2026-12-11
 
 A letter can name the letter it answers. `read` and `bags` say which names
 have not written since a letter to them, and `read --unanswered` lists the
