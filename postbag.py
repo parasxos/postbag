@@ -559,6 +559,9 @@ def tree_line(ctx):
     return f"{ctx['repo']} {branch} at {ctx['head'][:12]}{changes}"
 
 
+GIT_SECONDS = 1  # for both questions of working_tree together
+
+
 def working_tree(cwd):
     """What git says about the working tree that holds cwd, as a letter's ctx, or None: no
     directory, no git, a directory outside the work tree, no commit, a HEAD that is neither a
@@ -570,12 +573,12 @@ def working_tree(cwd):
         return None
     env = {variable: os.environ[variable] for variable in GIT_ENVIRONMENT if variable in os.environ}
     env.update(GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
-    deadline = time.monotonic() + 1
+    deadline = time.monotonic() + GIT_SECONDS
 
     def git(*words):
         left = deadline - time.monotonic()
         if left <= 0:
-            raise subprocess.TimeoutExpired(words, 1)
+            raise subprocess.TimeoutExpired(words, GIT_SECONDS)
         return subprocess.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", *words], cwd=cwd,
                               env=env, timeout=left, check=True, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
