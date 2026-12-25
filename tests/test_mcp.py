@@ -896,8 +896,8 @@ def test_a_clear_codex_refusal_is_not_submitted_over_mcp(wire):
             result = await client.call_tool("postbag_send", {"to": "bob", "body": "refused"}, meta=meta())
             refused = checked(result, ok=False)
             assert (refused["error_code"], refused["submission_state"]) == ("transport_unavailable", "not_submitted")
-            assert refused["message"].startswith("@bob's door refused the letter (the thread is archived, ask the human "
-                                                 "to unarchive it). If its session restarted, have that recipient call postbag_join")
+            assert refused["message"] == ("postbag: in bag default: @bob's door refused the letter (the thread is archived, "
+                                          "ask the human to unarchive it); stop and ask the human")
             assert THREAD_B not in wire_text(result) and "codex unarchive" not in wire_text(result)
     asyncio.run(exercise())
     assert [row["kind"] for row in wire.rows()] == ["join", "join"]

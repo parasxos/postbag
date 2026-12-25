@@ -145,9 +145,9 @@ Joining creates a bag from either interface. See
 4. **The ledger is the truth.** The ledger records completed sends: a
    letter is in it if and only if it was submitted and then recorded.
    Submitted means the socket write returned or `codex queue` exited 0,
-   and the receipt says so with acceptance unconfirmed. When Codex says that
-   it refused a letter, nothing was submitted. After any other failure of the
-   queue the outcome is unknown. There is no
+   and the receipt says so with acceptance unconfirmed. When Codex refused
+   the letter or never started on it, nothing was submitted. After any other
+   failure of the queue the outcome is unknown. There is no
    delivered state: neither the receipt nor the ledger proves the
    recipient accepted the letter as a turn. postbag does not read delivery notices or
    wait for an acknowledgement. Submission does not prove the recipient
@@ -216,7 +216,7 @@ Code 2.1.358 and Codex 0.180.0:
 | Codex, closed for less than about a minute | The background server still holds the thread, for `thread_unload_delay_secs`. The letter gets a whole turn with no window open, and the time starts again. |
 | Codex, closed for longer or started with `--no-daemon` | It waits until the thread is resumed. |
 | `codex exec`, still working | Its turn starts when the run ends and is cut by the ending process. The thread may keep the letter in its history or lose it. |
-| A Codex thread that is archived, temporary, a subagent's or not in the Codex home that was asked | Codex refuses it. The send says so and nothing is submitted. |
+| A Codex thread that is archived, temporary or not in the Codex home that was asked, and most subagents' threads | Codex refuses it. The send says so and nothing is submitted. |
 
 The bag keeps every recorded letter, also one that a host lost. A session
 that may have missed one should read the bag, and a `codex exec` peer should

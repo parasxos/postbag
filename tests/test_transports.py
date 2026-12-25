@@ -114,12 +114,13 @@ ARCHIVED = ADD + "session <thread> is archived. Run `codex unarchive <thread>` t
     (ADD + "ephemeral thread does not support queued submissions: <thread> (code -32600)", "join from a saved one"),
     (ADD + "direct app-server input is not allowed for multi-agent v2 sub-agents (code -32600)", "write to its parent"),
     (ADD + "failed to read thread: invalid thread-store request: no rollout found for thread id <thread> (code -32603)",
-     "check CODEX_HOME"),
+     "it was temporary or deleted"),
     ('Error: failed to find Codex home: CODEX_HOME points to "/private-home", but that path does not exist',
-     "check CODEX_HOME"),
+     "CODEX_HOME is wrong"),
+    ("Error: failed to load config.toml: /private-home/config.toml:3:1: invalid key", "ask the human to repair it"),
     (ADD + "a reason of a later release (code -32600)", "codex queued nothing"),
     ("WARNING: a line before it\n" + ARCHIVED, "ask the human to unarchive it"),
-], ids=["archived", "temporary", "subagent", "gone", "no-home", "new-reason", "after-a-warning"])
+], ids=["archived", "temporary", "subagent", "gone", "no-home", "no-config", "new-reason", "after-a-warning"])
 def test_a_letter_that_codex_clearly_refused_is_not_submitted(joined, monkeypatch, tmp_path, said, advice):
     codex_saying(tmp_path, monkeypatch, joined, said, 1)
     before = joined.ledger_path().read_bytes()
@@ -128,7 +129,7 @@ def test_a_letter_that_codex_clearly_refused_is_not_submitted(joined, monkeypatc
     assert (error.value.error_code, error.value.submission_state) == ("transport_unavailable", "not_submitted")
     assert "@codex's door refused the letter (" in str(error.value) and advice in str(error.value)
     assert "may already have reached" not in str(error.value)
-    assert error.value.recovery["action"] == "join" and error.value.recovery["actor"] == "recipient"
+    assert error.value.recovery is None and "it must run" not in str(error.value), "joining again clears no refusal"
     for private in (joined.door("codex")["thread"], "/private-home", "Error:", "codex unarchive"):
         assert private not in str(error.value)
     assert joined.ledger_path().read_bytes() == before

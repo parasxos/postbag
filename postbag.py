@@ -37,11 +37,13 @@ SESSION = {  # door field -> session variable; current_door prefers Codex's conc
     "codex": {"thread": "CODEX_SESSION_ID"},
 }
 MACOS_CODEX = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
-# What codex queue says when it stopped before queueing: no home, a thread it cannot read, or an invalid
-# request. After any other failure the letter may be in the queue.
-REFUSED = re.compile(rb"^Error: failed to (?:find Codex home: |queue session message: thread/queue/add failed: "
-                     rb"(?:failed to read thread: |.*\(code -32600\)$)).*", re.M)
-ADVICE = ((rb"Codex home|no rollout found", "the thread is not in the Codex home that was asked, check CODEX_HOME"),
+# What codex queue says when it stopped before queueing: no home, a config it cannot load, a thread it cannot
+# read, or an invalid request. After any other failure the letter may be in the queue.
+REFUSED = re.compile(rb"^Error: failed to (?:find Codex home: |load config|queue session message: thread/queue/add "
+                     rb"failed: (?:failed to read thread: |.*\(code -32600\)$)).*", re.M)
+ADVICE = ((rb"^Error: failed to load config", "codex cannot load its config.toml, ask the human to repair it"),
+          (rb"Codex home|no rollout found", "no such thread in the Codex home that was asked, it was temporary or "
+                                            "deleted or CODEX_HOME is wrong"),
           (rb" is archived", "the thread is archived, ask the human to unarchive it"),
           (rb"ephemeral", "the thread is temporary, it must join from a saved one"),
           (rb"sub-agent", "the thread is a subagent's, write to its parent"),
@@ -793,9 +795,9 @@ def send(to, body, *, final=False, re=None, cwd=None, wait=True):
                              error_code=e.error_code, submission_state=e.submission_state)
                     if e.error_code == "invalid_input":
                         fail(str(e), error_code=e.error_code, submission_state=e.submission_state)
+                    fail(f"@{to}'s door refused the letter ({e})", error_code="transport_unavailable")
                 command = bag().command(f"join {vendor(target)}" + (f" {to}" if to != vendor(target) else ""))
-                answer = "refused the letter" if isinstance(e, TransportError) else "did not answer"
-                fail(f"@{to}'s door {answer} ({e}), if its session restarted it must run: {command}",
+                fail(f"@{to}'s door did not answer ({e}), if its session restarted it must run: {command}",
                      error_code="transport_unavailable",
                      recovery={"action": "join", "actor": "recipient", "bag": bag().label,
                                "vendor": vendor(target), "name": to})

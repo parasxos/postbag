@@ -4,7 +4,8 @@
 
 It needs both hosts signed in and the mcp extra installed, and it spends a few small model turns. Postbag
 gets a private home, so it reads none of your bags and contacts no running session. Each check goes by
-the bag, by a tool result, or by a word that only a letter carried. pytest does not collect this file.
+the bag, by a tool result, or by a word that only a letter carried. It leaves one archived Codex thread.
+pytest does not collect this file.
 """
 
 import json
@@ -72,7 +73,8 @@ class Codex:
 
     def __init__(self, home, server):
         self.home, self.thread, self.said = home, None, ""
-        tools = toml({**server, "default_tools_approval_mode": "approve"})
+        tools = toml({**server, "default_tools_approval_mode": "approve",  # it cannot read a letter that never came
+                      "enabled_tools": ["postbag_join", "postbag_send", "postbag_leave"]})
         self.options = ["--json", "--skip-git-repo-check", "--ignore-user-config", "--effort", "low",
                         "-c", 'sandbox_mode="read-only"', "-c", f"mcp_servers.postbag={tools}"]
 

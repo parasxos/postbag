@@ -36,11 +36,13 @@ server after upgrading.
 ### Fixed
 - Postbag looks for Codex in the ChatGPT app at `codex-cli/bin/codex`, where
   current versions of the app keep it. Without another `codex` on `PATH`,
-  every letter to Codex refused.
+  every letter to Codex refused. With both installed, letters now go through
+  the app's Codex. Set `POSTBAG_CODEX` to keep the other.
 - A letter that Codex refused is reported as not submitted, with what to do:
   its thread is archived, temporary, a subagent's or not in the Codex home
-  that was asked. A Codex without `codex queue` is named as such. After any
-  other failure the outcome stays unknown.
+  that was asked, or Codex cannot load its `config.toml`. A Codex without
+  `codex queue` is named as such. After any other failure the outcome stays
+  unknown.
 - `postbag read` prints control and invisible characters in a letter as
   escapes. A letter could rewrite the reader's terminal or hold words that
   only a model read. The ledger and MCP reads keep the exact text.

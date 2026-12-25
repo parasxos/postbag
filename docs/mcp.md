@@ -282,8 +282,9 @@ and CLI interchangeably at the same version.
 Page limits range from 1 to 100. A read page also ends at about 18,000 bytes,
 because Codex cuts the middle out of a tool result over about 40,000 bytes,
 Claude Code replaces one over 50,000 characters with a file name, and a
-result carries its records twice. While `next_before` is set, older records
-remain. A letter larger than a page comes alone and whole. If the host cuts
+result carries its records twice. With a model that Codex does not know, it
+cuts at about 12,000 bytes, so pass a smaller `limit` there. While `next_before` is
+set, older records remain. A letter larger than a page comes alone and whole. If the host cuts
 it, `postbag read` prints it. `before` is an exclusive ledger record
 number `n`, counting joins, leaves and historical opens as well as letters. These
 record numbers never change. A letter's displayed number is its ordinal
@@ -530,9 +531,9 @@ Successful sends include the sender, recipient, record and letter numbers,
 final flag and `re`. A ledger recording failure after successful
 transport reports `recording_failed` and `submitted`. A native timeout,
 partial socket write, failed `codex queue` or worker crash can report
-`unknown`. When Codex says that it refused the letter, because its thread is
-missing, archived, temporary or a subagent's, the result is `not_submitted`
-and says what to do. Postbag never shows what Codex printed.
+`unknown`. When Codex refused the letter, for example because its thread is
+archived, the result is `not_submitted` and says what to do. Postbag never
+shows what Codex printed.
 An empty ledger tail cannot establish that a letter was not sent.
 Recording happens after native submission. If the process dies or recording
 fails in between, a submitted letter can remain unrecorded and a later send
