@@ -19,6 +19,9 @@ import postbag
 
 MAX_BODY_BYTES = 65536
 MAX_RESULT_DEPTH = 64
+# Codex cuts a tool result at about 40,000 bytes and Claude Code moves one over 50,000 characters to
+# a file. The rest of the result needs some room too.
+MAX_PAGE_BYTES = 36_000
 # 3 since 2.4: the worker knows re and unanswered. An older worker ignores both and would submit
 # a letter whose re should have refused, so this parent starts no older worker. A 2.4 worker
 # still answers protocol 2, whose requests carry neither argument.
@@ -162,9 +165,8 @@ def read_data(limit: int, before: int | None, unanswered: bool = False) -> dict:
     waiting = set(state.unanswered()) if unanswered else None
     history = [item for item in state.history if (before is None or item[0]["n"] < before)
                and (waiting is None or item[1] in waiting)]
-    chosen = history[-limit:]
-    records = []
-    for rec, number, _ in chosen:
+    records, room = [], MAX_PAGE_BYTES
+    for rec, number, _ in reversed(history[-limit:]):
         public = {"n": rec["n"], "at": postbag.display_stamp(rec["at"]),
                   "kind": rec["kind"]}
         if rec["kind"] in {"join", "leave"}:
@@ -178,11 +180,17 @@ def read_data(limit: int, before: int | None, unanswered: bool = False) -> dict:
             public["final"] = rec.get("final", False)
             public["re"] = rec.get("re")
             public["ctx"] = rec.get("ctx")
+        # A result carries each record twice, as data and inside its JSON text. Malformed Unicode fails here.
+        sent = json.dumps(public, ensure_ascii=False)
+        room -= len((sent + json.dumps(sent, ensure_ascii=False)).encode("utf-8"))
+        if records and room < 0:
+            break
         records.append(public)
+    records.reverse()
     return {"bag": postbag.bag().label, "letters": state.letters,
             "peers": public_peers(state), "records": records,
             "silent": [silent_name(peer, number, rec["at"]) for peer, number, rec in state.silent()],
-            "next_before": chosen[0][0]["n"] if len(history) > len(chosen) else None}
+            "next_before": records[0]["n"] if len(history) > len(records) else None}
 
 
 def worker(request: dict) -> dict:
@@ -224,9 +232,11 @@ def worker(request: dict) -> dict:
                     message += " Marked final, requesting no reply."
                 return result(True, message, data=receipt, submission_state="submitted")
             if operation == "read":
+                data = read_data(args["limit"], args.get("before"), args.get("unanswered") is True)
+                older = data["next_before"]
                 return result(True, "Registered peers are not proof of live sessions. Letter records show submissions. "
-                              "A silent name has not written since a letter to it, which proves nothing about delivery.",
-                              data=read_data(args["limit"], args.get("before"), args.get("unanswered") is True))
+                              "A silent name has not written since a letter to it, which proves nothing about delivery."
+                              + (f" Older records remain, read them with before={older}." if older else ""), data=data)
             if operation == "bags":
                 rows, _, _, problems, silent = postbag.inventory()
                 offset, limit = args["offset"], args["limit"]
@@ -462,7 +472,9 @@ def create_server():
     ) -> Output:
         """Read recent records in chronological order, excluding endpoint credentials.
 
-        Pass next_before as before to page backward by ledger record number. The letters
+        A page ends at limit records or about 18,000 bytes, so that the host shows it whole. While
+        next_before is set, older records remain: pass it as before to read them. A letter larger
+        than a page comes alone and whole. If the host cuts it, read it with the CLI. The letters
         count covers the whole bag. Peer registration is not liveness. silent lists each
         name that has not written since the last letter to it that was not final. It never
         means a letter was not delivered, and it is no reason to resend or check.

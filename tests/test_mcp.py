@@ -385,6 +385,43 @@ def test_read_pagination_and_inventory_redact_endpoint_fields(wire):
     assert wire.path().read_bytes() == before
     assert wire.calls() == []
 
+def test_a_page_ends_by_size_and_the_next_one_goes_on(wire):
+    bodies = [f"{number:02} " + 'print("γειά")\n' * 170 for number in range(24)]
+    wire.seed(codex_join("ada", THREAD_A), codex_join("bob", THREAD_B), *map(letter, bodies))
+
+    async def exercise():
+        seen, before, pages = [], None, 0
+        async with wire.session() as client:
+            while pages == 0 or before is not None:
+                result = await client.call_tool("postbag_read", {} if before is None else {"before": before})
+                data, pages = checked_read(result), pages + 1
+                # Codex cuts a longer result, and a model that prints it prints both copies.
+                assert len(json.dumps(result.model_dump(mode="json"), ensure_ascii=False).encode()) < 40_000
+                assert [row["n"] for row in data["records"]] == sorted(row["n"] for row in data["records"])
+                seen = [row["body"] for row in data["records"] if row["kind"] == "letter"] + seen
+                before = data["next_before"]
+                message = result.structured_content["message"]
+                assert message.endswith(f"Older records remain, read them with before={before}." if before
+                                        else "which proves nothing about delivery.")
+        assert seen == bodies and pages > 1
+    asyncio.run(exercise())
+
+
+def test_a_letter_larger_than_a_page_comes_alone_and_whole(wire):
+    large = "é" * 32768  # the largest body that postbag_send takes
+    wire.seed(codex_join("ada", THREAD_A), codex_join("bob", THREAD_B), letter("before"), letter(large), letter("after"))
+
+    async def exercise():
+        async with wire.session() as client:
+            pages, before = [], None
+            while not pages or before is not None:
+                data = checked_read(await client.call_tool("postbag_read", {} if before is None else {"before": before}))
+                pages.append([row.get("body") for row in data["records"]])
+                before = data["next_before"]
+            assert pages == [["after"], [large], [None, None, "before"]]
+    asyncio.run(exercise())
+
+
 @pytest.mark.parametrize("tool,arguments", [
     ("postbag_read", {"limit": 0}), ("postbag_read", {"limit": 101}),
     ("postbag_read", {"limit": True}), ("postbag_read", {"limit": "2"}),

@@ -242,7 +242,12 @@ and CLI interchangeably at the same version.
 | `postbag_read` | `bag="default"`, `limit=20`, `before=null`, `unanswered=false` | Return recent records in chronological order. Pass `next_before` as `before` for older records. `unanswered=true` keeps only the letters that are not final and that no later letter names in `re`. |
 | `postbag_bags` | `limit=50`, `offset=0` | Inventory default and named bags, with the names that have not written since a letter to them. Pass `next_offset` as `offset` for another page. Its data carries `version`, the installed Postbag core version loaded by the worker for that call. |
 
-Page limits range from 1 to 100. `before` is an exclusive ledger record
+Page limits range from 1 to 100. A read page also ends at about 18,000 bytes,
+because Codex cuts the middle out of a tool result over about 40,000 bytes,
+Claude Code replaces one over 50,000 characters with a file name, and a
+result carries its records twice. While `next_before` is set, older records
+remain. A letter larger than a page comes alone and whole. If the host cuts
+it, `postbag read` prints it. `before` is an exclusive ledger record
 number `n`, counting joins, leaves and historical opens as well as letters. These
 record numbers never change. A letter's displayed number is its ordinal
 among all recorded letters in the bag, not its position on the page.
