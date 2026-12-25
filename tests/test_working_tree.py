@@ -263,16 +263,24 @@ def test_the_line_ends_at_the_commit_when_only_the_change_check_is_slow(repo, tm
     assert "dirty" not in joined.records()[-1]["ctx"]
 
 
-def test_one_second_covers_both_questions(repo, tmp_path, monkeypatch):
+def test_one_second_covers_both_questions(repo, monkeypatch):
     (repo / "tracked.txt").write_text("changed\n")
-    expected = clean(repo)
-    del expected["dirty"]
-    stand_in(tmp_path, monkeypatch, 'sleep 0.6\nexec "$REAL" "$@"')  # each answer alone comes in time
-    started = time.monotonic()
-    assert postbag.working_tree(str(repo)) == expected
-    assert 0.9 < time.monotonic() - started < 2
-    stand_in(tmp_path, monkeypatch, 'exec "$REAL" "$@"')
-    assert postbag.working_tree(str(repo)) == {**expected, "dirty": True}
+    expected, real = clean(repo), subprocess.run
+    for seconds, said in ((0.3, {**expected, "dirty": True}), (0.6, {k: v for k, v in expected.items() if k != "dirty"})):
+        clock, limits = [100.0], []
+
+        def git_that_takes(words, *, timeout, **kwargs):  # by the test's clock, whatever this machine needs
+            limits.append(round(timeout, 3))
+            clock[0] += seconds
+            if seconds > timeout:
+                raise subprocess.TimeoutExpired(words, timeout)
+            return real(words, **kwargs)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(postbag.time, "monotonic", lambda: clock[0])
+            patch.setattr(postbag.subprocess, "run", git_that_takes)
+            assert postbag.working_tree(str(repo)) == said
+        assert limits == [1.0, 1.0 - seconds]  # the second question gets what the first one left
 
 
 def test_nothing_is_said_when_the_change_check_fails(repo, tmp_path, monkeypatch):

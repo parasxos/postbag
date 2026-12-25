@@ -24,6 +24,11 @@ Tests isolate the default and named-bag directories as well as
 or reach a real session. Core tests use the standard library and pytest.
 MCP wire tests require the optional `mcp` extra and skip without it.
 
+`python tests/live.py` lets one throwaway Claude Code session and one
+throwaway Codex thread write to each other, in about a minute. It needs both
+hosts signed in and spends a few small model turns. Run it by hand after a
+host changes and before a release. pytest and CI never do.
+
 ## Change
 
 - Every refusal goes through `fail()` and ends with "stop and ask the
@@ -86,7 +91,7 @@ Commit subjects are short and imperative.
    Keep historical examples and evidence linked to their original versions.
    Remove draft notices only when the checks below establish release readiness.
 2. CI green on `main`.
-3. Native acceptance test, the actual gate: install the release candidate
+3. `python tests/live.py` passes. Then the native acceptance test, the actual gate: install the release candidate
    in a clean venv and observe a letter received in each direction between
    two real sessions. Then send a final letter and record the recipient's
    behavior over an explicit observation window. Deliberately initiate a later
