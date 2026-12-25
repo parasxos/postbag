@@ -294,6 +294,7 @@ def test_missing_resume_ids_are_explained_once_without_repeating_peers(inventory
     assert not COMMAND.search(text)
     assert "No Claude session IDs recorded yet." in unwrapped
     assert unwrapped.count("rejoin") == 1
+    assert "rejoin its bag from the CLI" in unwrapped
     assert "Unknown" not in text
     assert "conversation at join" not in text
     for peer in ("ada", "cleo", "dora"):
@@ -318,7 +319,8 @@ def test_partial_resume_ids_add_only_copyable_commands_and_one_missing_count(inv
     assert command_lines == [f"@ada → claude --resume {FIRST}", f"@dora → claude --resume {SECOND}"]
     assert "2 Claude peers have no session ID recorded." in unwrapped
     assert unwrapped.count("no session ID recorded") == 1
-    assert "saved history" in unwrapped and "join" in unwrapped
+    assert "rejoin their bag from the CLI" in unwrapped
+    assert "attach to a running background session or open saved history" in unwrapped
     assert "Unknown" not in text
     for peer in ("cleo", "eve", "bob"):
         assert text.count("@" + peer) == 1

@@ -147,8 +147,8 @@ def test_the_unanswered_view_pages_through_its_own_selection(wire):
 # the working tree ----------------------------------------------------------------------
 
 def test_no_send_over_mcp_asks_git_or_says_a_tree(wire, tmp_path):
-    """No host tells the server where the calling session works. The server's own directory is where it
-    was started: a session leaves it and keeps its server, and one server can serve several threads."""
+    """No host reliably says where the calling session works. The server's own directory is where it was
+    started: a session leaves it and keeps its server, and one server can serve several threads."""
     wire.seed(claude_join("ada"), codex_join("bob", THREAD_B), codex_join("cleo", THREAD_A))
     ran, shadow = tmp_path / "git-ran", tmp_path / "shadow"
     shadow.mkdir()

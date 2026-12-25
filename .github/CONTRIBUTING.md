@@ -52,7 +52,7 @@ MCP wire tests require the optional `mcp` extra and skip without it.
   nothing may remind, resend, retry or time out.
 - Only the CLI asks git, about its shell's directory, before the ledger lock
   and never under it. The MCP server and its workers never ask git, because
-  no host says where a calling session works. No argument a model writes may
+  no host reliably says where a calling session works. No argument a model writes may
   name a directory, a branch or a commit. A letter carries no `ctx` when git
   did not answer, and no `dirty` when the change check did not finish. Never
   report an unchecked tree as clean.

@@ -658,7 +658,7 @@ def knock_codex(door, text):
     env = {k: v for k, v in os.environ.items() if k not in HIDDEN_FROM_CHILD}
     try:
         run = subprocess.run([codex, "queue", "--thread", door["thread"], "--message", text], env=env,
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30)
     except subprocess.TimeoutExpired as e:
         raise TransportError("codex queue did not return in 30 s", error_code="submission_unknown",
                              submission_state="unknown") from e
@@ -1134,13 +1134,14 @@ def bags(resume=False):
             if not known:
                 notes.extend(("No Claude session IDs found in readable bags." if problems else
                               "No Claude session IDs recorded yet.",
-                              "Ask each Claude session to rejoin its bag to enable resume commands."))
+                              "Ask each Claude session to rejoin its bag from the CLI to enable resume commands."))
             else:
                 notes.append(f"{missing} Claude {'peer has' if missing == 1 else 'peers have'} no session ID recorded. "
-                             "Ask peers without a resume command to rejoin their bag.")
+                             "Ask peers without a resume command to rejoin their bag from the CLI.")
         if known:
-            notes.append("Resume commands use conversation IDs recorded at join and open saved history, "
-                         "not the current terminal. Rejoin after /clear or switching conversations.")
+            notes.append("Resume commands use conversation IDs recorded at join. They attach to a running "
+                         "background session or open saved history. "
+                         "Rejoin from the CLI after /clear or switching conversations.")
         for note in notes:
             for part in wrap_display(note, shutil.get_terminal_size().columns) if sys.stdout.isatty() else [note]:
                 print(part)

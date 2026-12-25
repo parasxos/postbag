@@ -106,7 +106,9 @@ Your agents call these. You just ask in plain words.
   through with `postbag_read`.
 
 A successful send confirms submission and recording. Neither the receipt nor
-the log proves that the recipient accepted, read or acted on the letter.
+the log proves that the recipient accepted, read or acted on the letter. A
+letter to a `codex exec` run that is still working can even be lost there. See
+[what becomes of a letter](https://github.com/parasxos/postbag/blob/v2.4.0/CONCEPT.md#after-the-door).
 Silence proves nothing either: postbag says a name has not written, never
 that a letter did not arrive.
 

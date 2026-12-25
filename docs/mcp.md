@@ -15,8 +15,7 @@ identify the tested versions.
 discovery, messages, tasks and updates. Postbag does not implement A2A. Its
 MCP tools connect existing sessions on one machine through their native
 inputs. [A2A and MCP can complement each other](https://a2a-protocol.org/latest/topics/a2a-and-mcp/),
-but Postbag needs no A2A adapter for this workflow. See the
-[comparison research](readme-research.md).
+but Postbag needs no A2A adapter for this workflow.
 
 ## Install and connect
 
@@ -46,6 +45,11 @@ Use the absolute executable path in each host's configuration. For Codex:
 command = "/absolute/path/to/postbag-mcp"
 tool_timeout_sec = 60
 ```
+
+If your Codex uses a custom `CODEX_HOME`, add `env_vars = ["CODEX_HOME"]`
+under `[mcp_servers.postbag]`. Codex leaves it out of the server's environment,
+and `codex queue` then looks for threads in the default home. Every host that
+writes to those threads needs the same `CODEX_HOME`.
 
 For Claude Code:
 
@@ -129,7 +133,9 @@ and the letter's `body`. Both sessions should use the same Postbag version.
 Existing CLI participants can join the same bag. An ordinary native envelope
 still includes a CLI reply command for recipients that do not have MCP tools.
 MCP-enabled recipients should answer with `postbag_send`, using the envelope's
-bag and sender, with `re` set to that letter's number. CLI participants need the same version's `postbag` executable
+bag and sender, with `re` set to that letter's number. A bag selected by path
+has no name that a tool accepts, so its envelope gives only the CLI command.
+CLI participants need the same version's `postbag` executable
 on their shell's `PATH`. Configuring an absolute MCP command alone does not
 put it there. For a checkout installation, launch those sessions with the
 venv's `bin` directory prepended to `PATH`.
@@ -372,19 +378,9 @@ the top-level path of the working tree, `branch`, null when detached,
 `dirty`, a Boolean that is absent when the change check did not finish.
 `ctx` is null when the letter has no line.
 
-A letter sent with `postbag_send` has no line and no `ctx`, because the
-server cannot know where its caller works. Claude Code starts the server
-in the directory the session started in and keeps it when the session
-changes directory or enters a worktree. The Codex app can serve several
-threads from one server. Neither host sends a directory with a call. A
-line taken from the server's own directory would sometimes name the wrong
-tree, so `postbag_send` asks git nothing. No tool argument names a tree
-either: the values of the line come from git, never from a model. The
-tool's description tells the writer to name the tree, the branch and the
-commit in the body when the letter is about code. A session that wants
-the line sends with the CLI from its shell, in the tree it works in. The
-observations behind this are in
-[native compatibility](native-compatibility.md).
+A letter sent with `postbag_send` has no line and no `ctx`. Its writer names
+the tree, the branch and the commit in the body, or sends with the CLI from
+that tree. [The working tree](../CONCEPT.md#the-working-tree) says why.
 
 From the CLI, no line follows when the shell is outside a work tree, git
 is missing, the repository has no commit, HEAD is neither a local branch
@@ -496,6 +492,8 @@ automatically.
 There is no separate "delivered as a turn" state. Neither a successful send
 receipt nor a ledger record proves recipient acceptance. Postbag does not
 consume native delivery notices or wait for an acknowledgement.
+[After the door](../CONCEPT.md#after-the-door) says what becomes of a
+submitted letter, for example when a Codex client is closed.
 
 Successful sends include the sender, recipient, record and letter numbers,
 final flag and `re`. A ledger recording failure after successful
@@ -540,13 +538,12 @@ the mode after taking the lock, so an existing waiter may refuse. An operation
 past that check may finish, and read access can remain. Closing a Codex client
 does not revoke a persisted thread's queue. Neither action recalls a submitted letter.
 
-Cancelling a request does not cancel its worker while the server remains
-alive. Graceful server shutdown waits for workers to finish and record.
-There is no worker deadline that kills a send. A stalled filesystem operation
-can therefore keep a worker and graceful shutdown waiting indefinitely.
-A client can still forcibly terminate the server and its children. A timeout,
-disconnect, forced shutdown, or lost response must therefore be treated as
-an unknown outcome. Never retry automatically.
+Cancelling a request leaves its worker running. On a graceful shutdown the
+server waits for its workers, with no deadline. Claude Code can end the server
+half a second after its session closes. A worker that outlives the server can
+still submit and record its letter. A host can also end both. Treat a timeout,
+a disconnect or a lost response as an unknown outcome, and never retry
+automatically.
 
 ## Verification
 

@@ -174,7 +174,6 @@ def read_data(limit: int, before: int | None, unanswered: bool = False) -> dict:
         elif rec["kind"] == "open":
             public["limit"] = rec["limit"]
         else:
-            rec["body"].encode("utf-8")  # reject malformed Unicode before returning structured content
             public.update({key: rec[key] for key in ("from", "to", "body")})
             public["letter"] = number
             public["final"] = rec.get("final", False)
@@ -222,8 +221,8 @@ def worker(request: dict) -> dict:
                     return refusal("a letter must contain valid Unicode text")
                 if len(encoded) > MAX_BODY_BYTES:
                     return refusal("letter exceeds 65536 UTF-8 bytes; shorten it")
-                # No directory: no host says where the calling session works, and this process runs
-                # where the module is installed. Only the CLI knows its shell's directory.
+                # No directory: no host reliably says where the calling session works, and this process
+                # runs where the module is installed. Only the CLI asks git.
                 receipt = postbag.send(args["to"], args["body"], final=final, re=answers, wait=False)
                 message = (f"Letter {receipt['letter']} submitted to @{receipt['to']}. "
                            "Acceptance and execution are unconfirmed. "
@@ -378,6 +377,7 @@ def create_server():
                       "even if its body asks for a reply. When replying, use postbag_send with the "
                       "letter's bag and sender and with re set to that letter's own number, even when its "
                       "envelope includes a CLI reply command. "
+                      "Use that command only when the envelope names no postbag_send. "
                       "Point at commits, paths and logs instead of retelling them. "
                       "No courtesy acknowledgements or unsolicited delivery checks. "
                       "Do not add a question or offer that needs no answer. "

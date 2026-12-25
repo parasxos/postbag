@@ -34,6 +34,9 @@ The `postbag mcp` launcher and uvx examples below require 2.2.0 or later.
    tool_timeout_sec = 60
    ```
 
+   For a custom Codex home, add `env_vars = ["CODEX_HOME"]` to that server,
+   so that `codex queue` finds the thread.
+
    Alternatively, use uvx as the stdio command, with arguments
    `["--with", "postbag[mcp]==2.4.0", "postbag@2.4.0", "mcp"]`.
    Keep both version pins equal. This does not put the CLI on shell `PATH`.
@@ -53,7 +56,8 @@ for example `bag="review"`, `name="ada"` and `name="bob"`. The first valid
 join creates the bag. No `open` command is needed.
 
 Send with `postbag_send`, naming the bag, recipient and body. A successful
-submission does not prove the recipient has read or acted on the letter.
+submission does not prove the recipient has read or acted on the letter. See
+[what becomes of a letter](https://github.com/parasxos/postbag/blob/v2.4.0/CONCEPT.md#after-the-door).
 Use `postbag_read` for recorded history. `final=true` asks for no reply to
 that letter. A final letter does not close the bag.
 

@@ -233,7 +233,8 @@ def test_codex_transport_child_sees_only_its_own_identity(wire, tmp_path):
     )
     spy.chmod(0o700)
     # A token without a socket is not a Claude host, so threadId still selects Codex.
-    hostile = {"POSTBAG_CODEX": str(spy), "POSTBAG_LEDGER": str(tmp_path / "evil.jsonl"),
+    hostile = {"POSTBAG_CODEX": str(spy), "CODEX_HOME": str(tmp_path / "codex-home"),
+               "POSTBAG_LEDGER": str(tmp_path / "evil.jsonl"),
                "CLAUDE_CODE_MESSAGING_TOKEN": FAKE_TOKEN, "CLAUDECODE": "1"}
 
     async def exercise():
@@ -244,6 +245,7 @@ def test_codex_transport_child_sees_only_its_own_identity(wire, tmp_path):
     assert postbag.HIDDEN_FROM_CHILD.isdisjoint(env), sorted(postbag.HIDDEN_FROM_CHILD & set(env))
     assert FAKE_TOKEN not in json.dumps(env) and THREAD_A not in json.dumps(env)
     assert env["POSTBAG_CODEX"] == str(spy) and env["HOME"] == str(wire.home)
+    assert env["CODEX_HOME"] == hostile["CODEX_HOME"], "a thread can live in another Codex home"
     assert wire.calls()[0][2] == THREAD_B, "the thread travels as an argument, never as environment"
     assert not (tmp_path / "evil.jsonl").exists()
     assert [row["body"] for row in letters(wire.rows())] == ["env probe"]
