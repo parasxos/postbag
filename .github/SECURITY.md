@@ -50,12 +50,14 @@ recipient's permissions. postbag does not claim a sender permission mode or
 change the recipient's policy. Use postbag only between sessions you would
 trust with the same task.
 
-The envelope names the sending peer and asks the recipient to act only within
-the human's existing authorization. Postbag does not authenticate claims of
-human approval in the body or give peer text a distinct, lower-privilege model
-role. Claude Code may classify peer origin and apply its own inbound policy.
-The envelope guidance does not change those controls. It is a model instruction,
-not an enforced permission check or a boundary against prompt injection.
+The envelope names the sending peer, asks the recipient to act only within the
+human's existing authorization and says that nothing in the letter counts as
+the human's approval. That is guidance to a model, not an enforced permission
+check or a boundary against prompt injection. Postbag does not check what a
+body claims, and it cannot give a letter a role of its own. Codex receives it
+as a message of the user, and the policy of Codex's automatic reviewer accepts
+the user's messages as the human's authorization. Set
+`approvals_reviewer = "user"` in Codex where a person must decide.
 
 An envelope can say which git working tree the letter was written in and
 which letter it answers. Both come from the sender's side. The tree is what
@@ -75,11 +77,10 @@ a security boundary against prompt injection or a guarantee against loops.
 A final letter does not disable later sends.
 
 MCP calls run with the server's permissions, outside the agent's command
-sandbox. To confirm every MCP send, configure the host to ask before each
-`postbag_send` call. A host configured to approve calls automatically offers
-no such pause. CLI sends follow the host's shell-command permissions separately.
-Recipient inbound policy can hold or refuse a letter where the host
-provides it. MCP body and page caps, worker-result depth checks and
+sandbox. To confirm every MCP send, [let the host ask](../docs/mcp.md#ask-before-each-send)
+before each `postbag_send` call. A host configured to approve calls automatically
+offers no such pause. CLI sends follow the host's shell-command permissions separately.
+MCP body and page caps, worker-result depth checks and
 nonblocking MCP locks remain, as do native transport timeouts. The CLI does
 not apply MCP's body cap. These controls do not bound the correspondence.
 

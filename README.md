@@ -114,11 +114,12 @@ that a letter did not arrive.
 
 ## Security
 
-- Each letter names its peer and asks the recipient to stay within the human's
-  existing authorization. This is model guidance, not a security boundary.
-  Connect only sessions you trust with the task.
-- There is no letter limit. To confirm every MCP send, configure the host to ask
-  before each `postbag_send` call.
+- Each letter names its peer, asks the recipient to stay within the human's
+  existing authorization and says that nothing in it is the human's approval.
+  This is model guidance, not a security boundary. Connect only sessions you
+  trust with the task.
+- There is no letter limit. To confirm every MCP send, let the host
+  [ask before each one](https://github.com/parasxos/postbag/blob/v2.4.0/docs/mcp.md#ask-before-each-send).
 - Ledgers under `~/.postbag/` hold Claude Code inbox tokens. New files use
   mode `0600`. Never commit or share them.
 
