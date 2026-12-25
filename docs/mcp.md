@@ -495,8 +495,11 @@ consume native delivery notices or wait for an acknowledgement.
 Successful sends include the sender, recipient, record and letter numbers,
 final flag and `re`. A ledger recording failure after successful
 transport reports `recording_failed` and `submitted`. A native timeout,
-partial socket write, nonzero queue exit, or worker crash can report
-`unknown`. An empty ledger tail cannot establish that a letter was not sent.
+partial socket write, failed `codex queue` or worker crash can report
+`unknown`. When Codex says that it refused the letter, because its thread is
+missing, archived, temporary or a subagent's, the result is `not_submitted`
+and says what to do. Postbag never shows what Codex printed.
+An empty ledger tail cannot establish that a letter was not sent.
 Recording happens after native submission. If the process dies or recording
 fails in between, a submitted letter can remain unrecorded and a later send
 can reuse its letter number. Check the recipient before deciding whether

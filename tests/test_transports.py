@@ -95,6 +95,66 @@ def test_codex_nonzero_exit_after_submission_has_an_unknown_outcome(joined, monk
     assert joined.Snapshot(joined.records()).letters == 0
 
 
+def codex_saying(tmp_path, monkeypatch, joined, said, code):
+    """A stand-in codex that prints one line on stderr, naming the thread it was given, and exits."""
+    exe = tmp_path / "codex"
+    exe.write_text(f"#!{sys.executable}\nimport sys\n"
+                   f"print({said!r}.replace('<thread>', sys.argv[3]), file=sys.stderr)\nsys.exit({code})\n")
+    exe.chmod(0o700)
+    monkeypatch.setenv("POSTBAG_CODEX", str(exe))
+    monkeypatch.setitem(joined.KNOCK, "codex", postbag.knock_codex)
+
+
+ADD = "Error: failed to queue session message: thread/queue/add failed: "
+ARCHIVED = ADD + "session <thread> is archived. Run `codex unarchive <thread>` to unarchive it first. (code -32600)"
+
+
+@pytest.mark.parametrize("said, advice", [
+    (ARCHIVED, "ask the human to unarchive it"),
+    (ADD + "ephemeral thread does not support queued submissions: <thread> (code -32600)", "join from a saved one"),
+    (ADD + "direct app-server input is not allowed for multi-agent v2 sub-agents (code -32600)", "write to its parent"),
+    (ADD + "failed to read thread: invalid thread-store request: no rollout found for thread id <thread> (code -32603)",
+     "check CODEX_HOME"),
+    ('Error: failed to find Codex home: CODEX_HOME points to "/private-home", but that path does not exist',
+     "check CODEX_HOME"),
+    (ADD + "a reason of a later release (code -32600)", "codex queued nothing"),
+    ("WARNING: a line before it\n" + ARCHIVED, "ask the human to unarchive it"),
+], ids=["archived", "temporary", "subagent", "gone", "no-home", "new-reason", "after-a-warning"])
+def test_a_letter_that_codex_clearly_refused_is_not_submitted(joined, monkeypatch, tmp_path, said, advice):
+    codex_saying(tmp_path, monkeypatch, joined, said, 1)
+    before = joined.ledger_path().read_bytes()
+    with pytest.raises(postbag.Refusal) as error:
+        joined.send("codex", "a letter for a thread that takes none")
+    assert (error.value.error_code, error.value.submission_state) == ("transport_unavailable", "not_submitted")
+    assert "@codex's door refused the letter (" in str(error.value) and advice in str(error.value)
+    assert "may already have reached" not in str(error.value)
+    assert error.value.recovery["action"] == "join" and error.value.recovery["actor"] == "recipient"
+    for private in (joined.door("codex")["thread"], "/private-home", "Error:", "codex unarchive"):
+        assert private not in str(error.value)
+    assert joined.ledger_path().read_bytes() == before
+
+
+@pytest.mark.parametrize("said, code", [
+    (ADD + "queued submission operation failed: disk full (code -32603)", 1),
+    (ADD + "connection closed", 1),
+    ("a letter that quotes " + ARCHIVED, 1),
+    (ARCHIVED, 23),
+    ("", 1),
+], ids=["internal-error", "lost-connection", "quoted", "another-exit", "silent"])
+def test_any_other_codex_failure_stays_an_unknown_outcome(joined, monkeypatch, tmp_path, said, code):
+    codex_saying(tmp_path, monkeypatch, joined, said, code)
+    with pytest.raises(postbag.Refusal, match=f"may already have reached.*codex queue exited {code}") as error:
+        joined.send("codex", "a letter that may have arrived")
+    assert error.value.submission_state == "unknown"
+
+
+def test_a_codex_without_the_queue_command_is_named(joined, monkeypatch, tmp_path):
+    codex_saying(tmp_path, monkeypatch, joined, "error: unexpected argument '--thread' found", 2)
+    with pytest.raises(postbag.Refusal, match="has no queue command, update it or set POSTBAG_CODEX") as error:
+        joined.send("codex", "a letter for an old codex")
+    assert error.value.submission_state == "not_submitted"
+
+
 @pytest.mark.parametrize("failure_at", ["connect", "write"])
 def test_claude_connection_and_partial_write_failures_have_distinct_outcomes(
     joined, be, monkeypatch, failure_at,

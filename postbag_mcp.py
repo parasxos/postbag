@@ -93,7 +93,8 @@ def refusal_result(exc: postbag.Refusal) -> dict:
             instruction = (f"call postbag_join with bag={selected} and name={json.dumps(peer)}"
                            if peer else f"choose an available peer name and call postbag_join with bag={selected} and that name")
             if actor == "recipient":
-                message = (f"@{peer}'s door did not answer. If its session restarted, have that recipient "
+                reason = message.removeprefix(f"postbag: in bag {recovery['bag']}: ").partition(", if its session")[0]
+                message = (f"{reason}. If its session restarted, have that recipient "
                            f"{instruction} from its own session. A recipient without MCP tools can use "
                            f"{postbag.bag().command('join ' + vendor + ' ' + peer)}.")
             else:

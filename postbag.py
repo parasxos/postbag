@@ -37,6 +37,15 @@ SESSION = {  # door field -> session variable; current_door prefers Codex's conc
     "codex": {"thread": "CODEX_SESSION_ID"},
 }
 MACOS_CODEX = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
+# What codex queue says when it stopped before queueing: no home, a thread it cannot read, or an invalid
+# request. After any other failure the letter may be in the queue.
+REFUSED = re.compile(rb"^Error: failed to (?:find Codex home: |queue session message: thread/queue/add failed: "
+                     rb"(?:failed to read thread: |.*\(code -32600\)$)).*", re.M)
+ADVICE = ((rb"Codex home|no rollout found", "the thread is not in the Codex home that was asked, check CODEX_HOME"),
+          (rb" is archived", "the thread is archived, ask the human to unarchive it"),
+          (rb"ephemeral", "the thread is temporary, it must join from a saved one"),
+          (rb"sub-agent", "the thread is a subagent's, write to its parent"),
+          (rb"", "codex queued nothing"))
 # Never inherited by the codex child: the sender's own door fields and postbag's selection.
 HIDDEN_FROM_CHILD = ({variable for fields in SESSION.values() for variable in fields.values()}
                      | {"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "POSTBAG_LEDGER"})
@@ -660,7 +669,14 @@ def knock_codex(door, text):
             raise TransportError("the letter is too large for codex queue, shorten it",
                                  error_code="invalid_input") from e
         raise
-    if run.returncode:  # its output is never read: it can echo the thread, a door field, or bytes that do not decode
+    # What codex said is matched, never shown: it can echo the thread, a door field, or bytes that do not decode.
+    refused = run.returncode == 1 and REFUSED.search(run.stderr or b"")
+    if refused:
+        raise TransportError(next(advice for said, advice in ADVICE if re.search(said, refused[0])))
+    if run.returncode == 2:  # a usage error, before any work
+        fail(f"the codex at {codex} has no queue command, update it or set POSTBAG_CODEX",
+             error_code="transport_unavailable")
+    if run.returncode:
         raise TransportError(f"codex queue exited {run.returncode}", error_code="submission_unknown",
                              submission_state="unknown")
 
@@ -773,7 +789,8 @@ def send(to, body, *, final=False, re=None, cwd=None, wait=True):
                     if e.error_code == "invalid_input":
                         fail(str(e), error_code=e.error_code, submission_state=e.submission_state)
                 command = bag().command(f"join {vendor(target)}" + (f" {to}" if to != vendor(target) else ""))
-                fail(f"@{to}'s door did not answer ({e}), if its session restarted it must run: {command}",
+                answer = "refused the letter" if isinstance(e, TransportError) else "did not answer"
+                fail(f"@{to}'s door {answer} ({e}), if its session restarted it must run: {command}",
                      error_code="transport_unavailable",
                      recovery={"action": "join", "actor": "recipient", "bag": bag().label,
                                "vendor": vendor(target), "name": to})

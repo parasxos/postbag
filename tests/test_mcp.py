@@ -121,7 +121,7 @@ def wire(tmp_path):
         "with open(os.environ['POSTBAG_TEST_CAPTURE'], 'a') as output:\n"
         "    output.write(json.dumps(sys.argv[1:]) + '\\n')\n"
         "time.sleep(float(os.environ.get('POSTBAG_TEST_SLEEP', '0.04')))\n"
-        "print('private native output', sys.argv[3], file=sys.stderr)\n"
+        "print(os.environ.get('POSTBAG_TEST_STDERR', 'private native output ' + sys.argv[3]), file=sys.stderr)\n"
         "print('private native output', sys.argv[3])\n"
         "raise SystemExit(int(os.environ.get('POSTBAG_TEST_EXIT', '0')))\n",
         encoding="utf-8",
@@ -847,6 +847,23 @@ def test_locked_reads_refuse_and_inventory_preserves_other_bags(wire):
     asyncio.run(exercise())
     assert wire.path("busy").read_bytes() == before
     assert wire.calls() == []
+
+
+def test_a_clear_codex_refusal_is_not_submitted_over_mcp(wire):
+    wire.seed(codex_join("ada", THREAD_A), codex_join("bob", THREAD_B))
+    said = ("Error: failed to queue session message: thread/queue/add failed: "
+            f"session {THREAD_B} is archived. Run `codex unarchive {THREAD_B}` to unarchive it first. (code -32600)")
+
+    async def exercise():
+        async with wire.session(extra={"POSTBAG_TEST_EXIT": "1", "POSTBAG_TEST_STDERR": said}) as client:
+            result = await client.call_tool("postbag_send", {"to": "bob", "body": "refused"}, meta=meta())
+            refused = checked(result, ok=False)
+            assert (refused["error_code"], refused["submission_state"]) == ("transport_unavailable", "not_submitted")
+            assert refused["message"].startswith("@bob's door refused the letter (the thread is archived, ask the human "
+                                                 "to unarchive it). If its session restarted, have that recipient call postbag_join")
+            assert THREAD_B not in wire_text(result) and "codex unarchive" not in wire_text(result)
+    asyncio.run(exercise())
+    assert [row["kind"] for row in wire.rows()] == ["join", "join"]
 
 
 def test_native_failure_does_not_disclose_vendor_output(wire):

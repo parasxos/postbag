@@ -201,7 +201,7 @@ def _fake_codex(tmp_path, script):
     return str(exe)
 
 
-def test_codex_door_output_is_never_read(bag, be, monkeypatch, tmp_path, capsys):
+def test_codex_door_output_is_never_shown(bag, be, monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(postbag, "KNOCK", {"claude": postbag.KNOCK["claude"], "codex": postbag.knock_codex})
     be("claude"); bag.join("claude")
     private_thread = "private-codex-door-sentinel-7e2d"
