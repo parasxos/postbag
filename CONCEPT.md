@@ -114,8 +114,11 @@ Joining creates a bag from either interface. See
    name in the bag. None or several refuse. A shell inside two vendors'
    sessions says which door it registers at `join`.
 2. **The door is native.** No daemon, no polling, no hooks. Delivery
-   uses the mechanism each vendor built to reach its own agent. The
-   recipient's permissions still apply.
+   uses the mechanism each vendor built to reach its own agent. A letter
+   starts a turn and nobody is asked first. To Claude Code it carries the
+   recipient's own inbox token, so even a session that bypasses permission
+   prompts takes it as its own. What the turn may do is up to the
+   recipient's permissions.
 3. **The letter teaches its reader how to answer.** Each submitted
    letter begins with its number in the bag, which is the bag's running
    tally of letters, its sender and its recipient, and for an answer the
@@ -182,9 +185,9 @@ Joining creates a bag from either interface. See
    at their open, while `read` and `bags` still work on a readable file. A process
    that already holds the ledger finishes, and one already waiting for the
    lock rechecks the mode when it gets it. postbag sets the file mode only
-   when it creates the file. A
-   recipient's inbound policy, where its host offers one, can hold or
-   refuse letters before its model sees them. Refusals tell the agent to
+   when it creates the file. In Claude Code, `crossSessionInbound` set to
+   `hold` or `refuse` keeps letters out of a session. Codex has no such
+   setting. Refusals tell the agent to
    stop and ask the human. That suffix is an instruction to the agent,
    not a claim that the human holds a verb. Who may run `join`,
    `send` and `leave` is decided by the session variables the vendors
@@ -206,7 +209,7 @@ What follows is the host's work. Seen in December 2026 with Claude Code
 
 | The recipient | What becomes of a letter |
 |---|---|
-| Claude Code, running | It becomes a turn, or waits until Claude can take it. The session's inbound policy can hold or refuse it. |
+| Claude Code, running | It becomes a turn, or waits until Claude can take it. Nobody is asked. `crossSessionInbound` set to `hold` or `refuse` keeps it out. |
 | Claude Code, ended | The inbox is gone. The send refuses and nothing is submitted. |
 | Codex, open | It gets a turn of its own, after the one that is running. After an Esc it waits until the human writes in that session. |
 | Codex, closed for less than about a minute | The background server still holds the thread, for `thread_unload_delay_secs`. The letter gets a whole turn with no window open, and the time starts again. |

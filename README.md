@@ -118,6 +118,9 @@ that a letter did not arrive.
   existing authorization and says that nothing in it is the human's approval.
   This is model guidance, not a security boundary. Connect only sessions you
   trust with the task.
+- A letter starts a turn in the other session and nobody is asked first, even
+  when that session bypasses permission prompts. In Claude Code,
+  `crossSessionInbound` set to `hold` or `refuse` keeps letters out.
 - There is no letter limit. To confirm every MCP send, let the host
   [ask before each one](https://github.com/parasxos/postbag/blob/v2.4.0/docs/mcp.md#ask-before-each-send).
 - Ledgers under `~/.postbag/` hold Claude Code inbox tokens. New files use

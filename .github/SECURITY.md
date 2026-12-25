@@ -20,8 +20,8 @@ records that tree's path, branch and commit. New ledger files use `0600` and new
 `0700`. Existing file and directory modes are preserved. Every mutation
 refuses an existing ledger that grants group or other access or lacks owner
 read and write permissions, before parsing, contacting a door or appending.
-Anyone who can read that file can submit messages to its registered Claude
-inboxes. The recipient's policy still governs acceptance.
+Anyone who can read that file can start turns in its registered Claude
+sessions, as a letter does.
 
 `postbag read` and `postbag bags` hide door credentials and print registered
 names and vendors on purpose. `read` prints each letter's working tree with it.
@@ -42,13 +42,25 @@ credentials. It neither looks up sessions nor runs the displayed commands.
 
 ## What a letter can do
 
-A letter accepted by the recipient becomes a user turn. Claude's inbound
-policy may hold or refuse a letter, including in bypass-permissions sessions.
-The [recorded live checks](../docs/native-compatibility.md) observed
-unattended delivery. That is an observation, not an exemption from the
-recipient's permissions. postbag does not claim a sender permission mode or
-change the recipient's policy. Use postbag only between sessions you would
-trust with the same task.
+A letter becomes a user turn in the recipient, and nobody is asked first. What
+that turn may do is up to the recipient's own permissions, and a session that
+bypasses permission prompts asks about almost nothing. Use postbag only between
+sessions you would trust with the same task.
+
+A letter to Claude Code carries the token of the recipient's own inbox, which
+Claude Code gives to the session's child processes. Claude Code therefore takes
+the letter for one from the session itself and delivers it without asking. This
+also holds in a session that bypasses permission prompts, where a message
+without the token would wait for the human's approval. Postbag does this on
+purpose, so that letters arrive while nobody is watching. To keep letters out
+of a session, set `crossSessionInbound` there to `hold` or `refuse`. Both also
+stop a letter that carries the token, as the
+[recorded checks](../docs/native-compatibility.md) show. No value makes Claude
+Code ask about each letter.
+
+A letter to Codex is queued as a message of the user, and Codex has no setting
+that holds it back. While `codex queue` runs, the letter and the thread id
+stand in its command line, which other programs on the machine may read.
 
 The envelope names the sending peer, asks the recipient to act only within the
 human's existing authorization and says that nothing in the letter counts as

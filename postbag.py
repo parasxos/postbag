@@ -637,6 +637,7 @@ def door(peer):
 
 
 def knock_claude(door, text):
+    # The recipient's own token: Claude Code takes the letter as the session's own and asks nobody, see SECURITY.md.
     lines = [{"type": "auth", "token": door["token"]},
              {"type": "user", "message": {"role": "user", "content": text}}]
     payload = "".join(json.dumps(line) + "\n" for line in lines).encode()
