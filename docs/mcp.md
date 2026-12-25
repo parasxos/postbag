@@ -106,10 +106,10 @@ Restart or reconnect the MCP server after changing its configuration or
 upgrading Postbag. Do not configure session IDs, socket paths, or tokens by
 hand. Keep the host's normal permission prompts and native inbound policy.
 
-If multiple Codex installations are present, set `POSTBAG_CODEX` in the MCP
-server's environment to the executable belonging to the intended host.
-This selects the native queue command, not the sender's identity. It avoids
-shell `PATH` order selecting a different installed runtime. Use the same
+Postbag queues letters with the Codex program in the ChatGPT app, or with
+`codex` on `PATH` when the app has none. To choose another, set
+`POSTBAG_CODEX` in the MCP server's environment to its absolute path.
+This selects the native queue command, not the sender's identity. Use the same
 setting for CLI participants when selecting that runtime is necessary.
 
 MCP tools run in the server process, outside the agent's command sandbox.

@@ -36,7 +36,7 @@ SESSION = {  # door field -> session variable; current_door prefers Codex's conc
     "claude": {"socket": "CLAUDE_CODE_MESSAGING_SOCKET", "token": "CLAUDE_CODE_MESSAGING_TOKEN"},
     "codex": {"thread": "CODEX_SESSION_ID"},
 }
-MACOS_CODEX = "/Applications/ChatGPT.app/Contents/Resources/codex"
+MACOS_CODEX = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
 # Never inherited by the codex child: the sender's own door fields and postbag's selection.
 HIDDEN_FROM_CHILD = ({variable for fields in SESSION.values() for variable in fields.values()}
                      | {"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "POSTBAG_LEDGER"})
