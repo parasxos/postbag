@@ -159,7 +159,9 @@ Joining creates a bag from either interface. See
    what remains when the letter is read. A letter record carries `final`
    only when it is true, `re` only when its sender named a letter, and
    `ctx` only when git answered. Every record keeps its line number `n`, including
-   joins, leaves and historical opens. `read N` shows the last N records, and MCP
+   joins, leaves and historical opens. `read` prints control and invisible
+   characters in a letter as escapes, while the ledger and an MCP read keep the
+   exact text. `read N` shows the last N records, and MCP
    paging cursors are record numbers. An MCP page also ends by size, so that a
    host shows it whole. A letter's displayed number is its
    position among the bag's letters.

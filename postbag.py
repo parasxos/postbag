@@ -844,6 +844,18 @@ def plural(count, noun):
     return f"{count} {noun}{'' if count == 1 else 's'}"
 
 
+# What a terminal obeys or shows as nothing: control characters but tab and line ends, and the characters that Unicode
+# lets a screen ignore but the four that ordinary text needs, the two joiners and the two emoji selectors.
+INVISIBLE = re.compile("\r(?!\n)|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\xad\u034f\u061c\u115f\u1160\u17b4\u17b5"
+                       "\u180b-\u180f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0d\ufeff\uffa0"
+                       "\ufff0-\ufffb\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
+
+
+def visible(text):
+    """Text for a terminal: a letter must not move the cursor, forge a row or say what its reader cannot see."""
+    return INVISIBLE.sub(lambda found: found[0].encode("unicode_escape").decode(), text)
+
+
 def read(count, *, unanswered=False):
     state = Snapshot(records())
     names = ", ".join(f"@{peer} ({vendor(rec)})" for peer, rec in sorted(state.peers.items())) or "none"
@@ -864,9 +876,9 @@ def read(count, *, unanswered=False):
         line = f"{rec['n']:>4}  {display_stamp(rec['at'])}  {kind:<6}"
         if rec["kind"] == "letter":  # both notes stay on the record's own line, which no indented body line is
             answer = f", answering letter {rec['re']}" if "re" in rec else ""
-            place = f", written in {tree_line(rec['ctx'])}" if "ctx" in rec else ""
+            place = f", written in {visible(tree_line(rec['ctx']))}" if "ctx" in rec else ""
             print(f"{line} @{rec['from']} -> @{rec['to']}{answer}{place}")
-            print("\n".join("      " + l for l in rec["body"].splitlines()))
+            print("\n".join("      " + l for l in visible(rec["body"]).splitlines()))
         elif rec["kind"] == "open":
             print(f"{line} {rec['limit']} letters (history)")
         else:  # a join with its notes, or a leave with none

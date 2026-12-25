@@ -30,6 +30,11 @@ and the names that have not written since a letter to them, but no letter
 bodies. It reads ledgers without contacting sessions. Registration does not
 establish liveness, and silence does not establish that a letter was lost.
 
+`postbag read` prints control and invisible characters in a letter as escapes,
+such as `\x1b` or `\u202e`. This keeps a letter from rewriting the screen,
+forging a row of the log or hiding words from the person who reads it there.
+The ledger, the submitted letter and `postbag_read` hold the exact text.
+
 `bags --resume` explicitly shows Claude conversation IDs recorded at `join`,
 with commands to reopen saved history. They are navigation metadata, not
 credentials. It neither looks up sessions nor runs the displayed commands.

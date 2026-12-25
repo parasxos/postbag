@@ -1,9 +1,12 @@
 """Letter numbering, named presentation, and the reply envelope contract."""
 import json
 import re
+import sys
+import unicodedata
 
 import pytest
 
+import postbag
 from test_postbag import bag, be, joined, expected_bag_command, expected_bag_label  # noqa: F401 -- shared pytest fixtures
 
 
@@ -282,3 +285,45 @@ def test_read_prints_the_spec_shape_header_and_letter_rows(pair, be, capsys):
     assert len(lines) == 7
     assert not re.search(r"^\s*\d+\s+\S+\s+letter\b", output, re.M)
     assert lines[1].index("@ada") == lines[3].index("@ada")
+
+
+@pytest.mark.parametrize("hidden, shown", [
+    ("all good\x1b[2K\x1b[1Arejected", r"all good\x1b[2K\x1b[1Arejected"),
+    ("no\rok", r"no\rok"),
+    ("one\x0btwo\x85three\u2028four", r"one\x0btwo\x85three\u2028four"),
+    ("bell\a erase\b csi\x9b31m", r"bell\x07 erase\x08 csi\x9b31m"),
+    ("left \u202eright\u202c", r"left \u202eright\u202c"),
+    ("tag" + "".join(chr(0xE0000 + ord(c)) for c in "rm"), r"tag\U000e0072\U000e006d"),
+    ("selector\U000e0151, filler\u3164, zero\u200bwidth", r"selector\U000e0151, filler\u3164, zero\u200bwidth"),
+], ids=["erase", "overwrite", "line-breaks", "controls", "direction", "tags", "selectors"])
+def test_read_shows_what_a_letter_would_hide(joined, capsys, hidden, shown):
+    joined.send("codex", hidden)
+    lines = read_output(joined, capsys).splitlines()
+    assert lines[-1] == "      " + shown and lines[-2].endswith("@claude -> @codex"), "the body stays on its own line"
+    assert joined.records()[-1]["body"] == hidden and hidden in joined.KNOCKED[-1][2], "only the display changes"
+
+
+def test_read_shows_what_a_branch_name_would_hide(joined, capsys):
+    joined.send("codex", "plain")
+    *rows, letter = joined.ledger_path().read_text().splitlines()
+    ctx = {"repo": "/r\ufe00epo", "branch": "ma\U000e0151in", "head": "a" * 40}
+    joined.ledger_path().write_text("\n".join([*rows, json.dumps({**json.loads(letter), "ctx": ctx})]) + "\n")
+    assert r"written in /r\ufe00epo on ma\U000e0151in at aaaaaaaaaaaa" in read_output(joined, capsys)
+
+
+def test_read_leaves_ordinary_text_alone(joined, capsys):
+    ordinary = ["Καλημέρα\tκόσμε", "caf\u00e9\u00a0noir", "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u06dd",
+                "\u2764\ufe0f \U0001f469\u200d\U0001f4bb", r"C:\x1b and \u202e as typed"]
+    joined.send("codex", "\r\n".join(ordinary))
+    assert read_output(joined, capsys).split("\n")[-6:] == ["      " + line for line in ordinary] + [""]
+
+
+def test_every_control_and_format_character_shows_except_the_ones_that_text_needs():
+    """Unicode's Cc and Cf, without the signs of Arabic, Syriac, Kaithi and Egyptian that a reader does see."""
+    seen = {*"\t\n\u200c\u200d\u06dd\u070f\u0890\u0891\u08e2\U000110bd\U000110cd",
+            *map(chr, [*range(0x600, 0x606), *range(0x13430, 0x13440)])}
+    for char in map(chr, range(sys.maxunicode + 1)):
+        if unicodedata.category(char) in ("Cc", "Cf") and char not in seen:
+            assert postbag.visible(char) == char.encode("unicode_escape").decode()
+        elif char in seen:
+            assert postbag.visible(char) == char
