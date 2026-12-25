@@ -55,7 +55,8 @@ Claude Code the same way. Either side can end with a final letter, which asks
 for no reply.
 
 A good letter points at the work instead of retelling it. When you hand a
-task over, ask for your words to be quoted:
+task over, ask for your words to be quoted. The quote tells the other session
+what you want. It approves nothing there:
 
 > Ask codex to review commit 4f1c2ab before I merge it. I worry about the
 > retry loop. Quote my request word for word, and name the paths and the
@@ -118,9 +119,10 @@ that a letter did not arrive.
   existing authorization and says that nothing in it is the human's approval.
   This is model guidance, not a security boundary. Connect only sessions you
   trust with the task.
-- A letter starts a turn in the other session and nobody is asked first, even
-  when that session bypasses permission prompts. In Claude Code,
-  `crossSessionInbound` set to `hold` or `refuse` keeps letters out.
+- A letter starts a turn in the other session and nobody is asked first, on
+  macOS even when that session bypasses permission prompts. In Claude Code,
+  `crossSessionInbound` set to `refuse` drops letters, and `hold` sets them
+  aside until `accept` applies.
 - There is no letter limit. To confirm every MCP send, let the host
   [ask before each one](https://github.com/parasxos/postbag/blob/v2.5.0/docs/mcp.md#ask-before-each-send).
 - Ledgers under `~/.postbag/` hold Claude Code inbox tokens. New files use

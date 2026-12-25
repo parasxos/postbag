@@ -139,7 +139,7 @@ venv's `bin` directory prepended to `PATH`.
 ### Ask before each send
 
 These settings make the host ask you before each `postbag_send`. For Codex, in
-`config.toml`:
+`config.toml`, with the first line above every `[table]` of the file:
 
 ```toml
 approvals_reviewer = "user"

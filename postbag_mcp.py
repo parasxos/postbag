@@ -454,6 +454,7 @@ def create_server():
 
         Point at the material instead of retelling it: name the commit or range, the paths and
         the log or test output, and quote the human's request word for word when you delegate.
+        The quote passes on the task, not an approval.
         A letter sent with this tool does not say which git working tree it was written in, so
         when it is about code, name the tree, the branch and the commit in the body.
         re names the letter you answer. final=true asks for no reply. It is guidance, and later

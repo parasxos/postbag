@@ -116,9 +116,9 @@ Joining creates a bag from either interface. See
 2. **The door is native.** No daemon, no polling, no hooks. Delivery
    uses the mechanism each vendor built to reach its own agent. A letter
    starts a turn and nobody is asked first. To Claude Code it carries the
-   recipient's own inbox token, so even a session that bypasses permission
-   prompts takes it as its own. What the turn may do is up to the
-   recipient's permissions.
+   recipient's own inbox token, so on macOS even a session that bypasses
+   permission prompts takes it without asking. What the turn may do is up
+   to the recipient's permissions.
 3. **The letter teaches its reader how to answer.** Each submitted
    letter begins with its number in the bag, which is the bag's running
    tally of letters, its sender and its recipient, and for an answer the
@@ -186,8 +186,8 @@ Joining creates a bag from either interface. See
    that already holds the ledger finishes, and one already waiting for the
    lock rechecks the mode when it gets it. postbag sets the file mode only
    when it creates the file. In Claude Code, `crossSessionInbound` set to
-   `hold` or `refuse` keeps letters out of a session. Codex has no such
-   setting. Refusals tell the agent to
+   `refuse` drops letters, and `hold` sets them aside until `accept`
+   applies. Codex has no such setting. Refusals tell the agent to
    stop and ask the human. That suffix is an instruction to the agent,
    not a claim that the human holds a verb. Who may run `join`,
    `send` and `leave` is decided by the session variables the vendors
@@ -196,7 +196,8 @@ Joining creates a bag from either interface. See
    text, never files. Work products travel through git. A letter
    therefore points at the material instead of retelling it: the commit
    or range, the paths, the log or test output, and, when it delegates,
-   the human's request word for word. Both sessions are on one machine,
+   the human's request word for word. The quote passes on the task, not
+   an approval. Both sessions are on one machine,
    so a path is a complete reference. postbag says this where the writer
    decides what to write, in the send tool's description, the CLI help
    and the README. It checks no path and no commit.
@@ -204,12 +205,12 @@ Joining creates a bag from either interface. See
 ## After the door
 
 Submitted means that the host took the letter, not that a model read it.
-What follows is the host's work. Seen in December 2026 with Claude Code
-2.1.358 and Codex 0.180.0:
+What follows is the host's work. Seen on macOS in December 2026 with Claude
+Code 2.1.358 and Codex 0.180.0:
 
 | The recipient | What becomes of a letter |
 |---|---|
-| Claude Code, running | It becomes a turn, or waits until Claude can take it. Nobody is asked. `crossSessionInbound` set to `hold` or `refuse` keeps it out. |
+| Claude Code, running | It becomes a turn, or waits until Claude can take it, unless `crossSessionInbound` is `hold` or `refuse`. |
 | Claude Code, ended | The inbox is gone. The send refuses and nothing is submitted. |
 | Codex, open | It gets a turn of its own, after the one that is running. After an Esc it waits until the human writes in that session. |
 | Codex, closed for less than about a minute | The background server still holds the thread, for `thread_unload_delay_secs`. The letter gets a whole turn with no window open, and the time starts again. |

@@ -295,7 +295,8 @@ def test_read_prints_the_spec_shape_header_and_letter_rows(pair, be, capsys):
     ("left \u202eright\u202c", r"left \u202eright\u202c"),
     ("tag" + "".join(chr(0xE0000 + ord(c)) for c in "rm"), r"tag\U000e0072\U000e006d"),
     ("selector\U000e0151, filler\u3164, zero\u200bwidth", r"selector\U000e0151, filler\u3164, zero\u200bwidth"),
-], ids=["erase", "overwrite", "line-breaks", "controls", "direction", "tags", "selectors"])
+    ("a\u034fb\u115fc\u17b5d\u180be\uffa0f", r"a\u034fb\u115fc\u17b5d\u180be\uffa0f"),
+], ids=["erase", "overwrite", "line-breaks", "controls", "direction", "tags", "selectors", "ignorable"])
 def test_read_shows_what_a_letter_would_hide(joined, capsys, hidden, shown):
     joined.send("codex", hidden)
     lines = read_output(joined, capsys).splitlines()

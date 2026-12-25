@@ -30,7 +30,8 @@ server after upgrading.
 - A page of `postbag_read` also ends at about 18,000 bytes. Codex cut records
   out of the middle of a larger result, and Claude Code moved it to a file.
   `next_before` and the message say when older records remain. A letter
-  larger than a page comes alone and whole.
+  larger than a page comes alone and whole. A host may still cut that one, and
+  `postbag read` prints it.
 
 ### Fixed
 - Postbag looks for Codex in the ChatGPT app at `codex-cli/bin/codex`, where
@@ -51,12 +52,14 @@ server after upgrading.
 - SECURITY.md said that unattended delivery is no exemption from the
   recipient's permissions. That was misleading. A letter to Claude Code
   carries the recipient's own inbox token, so Claude Code delivers it without
-  asking, also in a session that bypasses permission prompts, where another
-  message would wait for approval. That is by design and unchanged.
-  `crossSessionInbound` set to `hold` or `refuse` keeps letters out.
+  asking, on macOS also in a session that bypasses permission prompts, where
+  another message would wait for approval. That is by design and unchanged.
+  `crossSessionInbound` set to `refuse` drops letters, and `hold` sets them
+  aside until `accept` applies.
 - Codex receives a letter as a message of the user, and the policy of its
   automatic reviewer accepts such messages as the human's authorization. Set
-  `approvals_reviewer = "user"` where a person must decide.
+  `approvals_reviewer = "user"` where a person must decide. With
+  `approval_policy = "never"` Codex asks nobody.
 - While `codex queue` runs, the letter and the thread id stand in its command
   line.
 

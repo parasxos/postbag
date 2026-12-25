@@ -72,7 +72,7 @@ an inbox share one peer, so a subagent can withdraw the parent's registration.
   supplies identity. Generic MCP clients can inspect bags but cannot act as
   a peer without a supported host's native session identity.
 - Preserve host permissions and inbound policies. A letter starts a turn in the
-  recipient and nobody is asked first, even when that session bypasses
+  recipient and nobody is asked first, on macOS even when that session bypasses
   permission prompts. MCP calls run outside a command sandbox. Postbag has no
   letter budget or rate limit.
 - Upgrade both peers and all readers of a bag together. Bags containing a

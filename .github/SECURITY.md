@@ -20,8 +20,8 @@ records that tree's path, branch and commit. New ledger files use `0600` and new
 `0700`. Existing file and directory modes are preserved. Every mutation
 refuses an existing ledger that grants group or other access or lacks owner
 read and write permissions, before parsing, contacting a door or appending.
-Anyone who can read that file can start turns in its registered Claude
-sessions, as a letter does.
+Any program that runs as you and can read that file can start turns in its
+registered Claude sessions, as a letter does.
 
 `postbag read` and `postbag bags` hide door credentials and print registered
 names and vendors on purpose. `read` prints each letter's working tree with it.
@@ -31,9 +31,11 @@ bodies. It reads ledgers without contacting sessions. Registration does not
 establish liveness, and silence does not establish that a letter was lost.
 
 `postbag read` prints control and invisible characters in a letter as escapes,
-such as `\x1b` or `\u202e`. This keeps a letter from rewriting the screen,
-forging a row of the log or hiding words from the person who reads it there.
-The ledger, the submitted letter and `postbag_read` hold the exact text.
+such as `\x1b` or `\u202e`. This keeps a letter from moving the cursor or
+turning its text around. Two joiners and two emoji selectors stay, because
+ordinary text needs them. A long line still wraps to the left edge of the
+terminal, where it can look like a row of the log. The ledger, the submitted
+letter and `postbag_read` hold the exact text.
 
 `bags --resume` explicitly shows Claude conversation IDs recorded at `join`,
 with commands to reopen saved history. They are navigation metadata, not
@@ -51,10 +53,13 @@ A letter to Claude Code carries the token of the recipient's own inbox, which
 Claude Code gives to the session's child processes. Claude Code therefore takes
 the letter for one from the session itself and delivers it without asking. This
 also holds in a session that bypasses permission prompts, where a message
-without the token would wait for the human's approval. Postbag does this on
-purpose, so that letters arrive while nobody is watching. To keep letters out
-of a session, set `crossSessionInbound` there to `hold` or `refuse`. Both also
-stop a letter that carries the token, as the
+without the token would wait for the human's approval. That was seen on macOS.
+On Linux Claude Code can look at the sending process instead of the token, so
+there such a session may hold the letter for approval. Postbag sends the token
+on purpose, so that letters arrive while nobody is watching. To keep letters
+out of a session, set `crossSessionInbound` there to `refuse`, which drops
+them, or to `hold`, which sets them aside and delivers them if `accept` applies
+later. Both also stop a letter that carries the token, as the
 [recorded checks](../docs/native-compatibility.md) show. No value makes Claude
 Code ask about each letter.
 
@@ -66,10 +71,12 @@ The envelope names the sending peer, asks the recipient to act only within the
 human's existing authorization and says that nothing in the letter counts as
 the human's approval. That is guidance to a model, not an enforced permission
 check or a boundary against prompt injection. Postbag does not check what a
-body claims, and it cannot give a letter a role of its own. Codex receives it
-as a message of the user, and the policy of Codex's automatic reviewer accepts
-the user's messages as the human's authorization. Set
-`approvals_reviewer = "user"` in Codex where a person must decide.
+body claims, and it cannot give a letter a role of its own. Claude Code tells
+its model that the letter comes from another session. Codex receives it as a
+message of the user, and the policy of Codex's automatic reviewer accepts the
+user's messages as the human's authorization. Set `approvals_reviewer = "user"`
+in Codex where a person must decide. That only chooses who answers when Codex
+asks. With `approval_policy = "never"` it asks nobody.
 
 An envelope can say which git working tree the letter was written in and
 which letter it answers. Both come from the sender's side. The tree is what

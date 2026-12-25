@@ -847,14 +847,14 @@ def plural(count, noun):
 
 
 # What a terminal obeys or shows as nothing: control characters but tab and line ends, and the characters that Unicode
-# lets a screen ignore but the four that ordinary text needs, the two joiners and the two emoji selectors.
+# lets a screen ignore. The two joiners and the two emoji selectors stay, because Persian and emoji need them.
 INVISIBLE = re.compile("\r(?!\n)|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\xad\u034f\u061c\u115f\u1160\u17b4\u17b5"
                        "\u180b-\u180f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0d\ufeff\uffa0"
                        "\ufff0-\ufffb\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
 
 
 def visible(text):
-    """Text for a terminal: a letter must not move the cursor, forge a row or say what its reader cannot see."""
+    """Text for a terminal: a letter must not move the cursor, end its own line or turn its text around."""
     return INVISIBLE.sub(lambda found: found[0].encode("unicode_escape").decode(), text)
 
 
@@ -1210,7 +1210,8 @@ def cli(argv):
     j.add_argument("name", nargs="?", help="the name to hold, by default the vendor")
     s = sub.add_parser("send", description="Send one letter from this session's registered name. Point at the "
                        "material instead of retelling it: name the commit or range, the paths and the log or "
-                       "test output, and quote the human's request word for word when you delegate.",
+                       "test output, and quote the human's request word for word when you delegate. "
+                       "The quote passes on the task, not an approval.",
                        epilog="Sent from inside a git working tree, the letter also says that tree's path, "
                               "branch and commit, and whether git reports changes to its tracked files.")
     s.add_argument("to", help="the recipient's name, with or without @")
