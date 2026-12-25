@@ -171,21 +171,24 @@ def test_read_pagination_edges(wire):
     assert wire.calls() == []
 
 
-def test_read_limit_100_over_three_thousand_records(wire):
-    body = "\u03ba\u03b1\u03bb\u03b7\u03bc\u03ad\u03c1\u03b1 " * 40
-    wire.seed(codex_join("ada", THREAD_A), *(letter(f"{body}{index}") for index in range(3000)))
+def test_read_pages_over_three_thousand_records(wire):
+    body = "\u03ba\u03b1\u03bb\u03b7\u03bc\u03ad\u03c1\u03b1 "
+    wire.seed(codex_join("ada", THREAD_A), *(letter(f"{index} {body * (40 if index < 2900 else 1)}") for index in range(3000)))
 
     async def exercise():
         async with wire.session() as client:
             started = time.monotonic()
             page = checked_read(await client.call_tool("postbag_read", {"limit": 100}))
             assert time.monotonic() - started < 5
-            assert [row["n"] for row in page["records"]] == list(range(2902, 3002))
-            assert page["next_before"] == 2902 and page["letters"] == 3000
-            assert [row["letter"] for row in page["records"]] == list(range(2901, 3001))
-            previous = checked_read(await client.call_tool("postbag_read", {"limit": 100, "before": 2902}))
-            assert [row["n"] for row in previous["records"]] == list(range(2802, 2902))
-            assert previous["records"][0]["body"].startswith(body)
+            # A hundred short letters could fit a page by count and still end it by size: what matters is no gap.
+            seen = [row["n"] for row in page["records"]]
+            assert seen == list(range(seen[0], 3002)) and page["letters"] == 3000
+            assert [row["letter"] for row in page["records"]] == [n - 1 for n in seen]
+            previous = checked_read(await client.call_tool("postbag_read", {"limit": 100, "before": page["next_before"]}))
+            older = [row["n"] for row in previous["records"]]
+            assert older == list(range(older[0], seen[0]))
+            assert previous["next_before"] == older[0]
+            assert previous["records"][0]["body"].startswith(f"{older[0] - 2} {body}")
     asyncio.run(exercise())
 
 
@@ -230,7 +233,8 @@ def test_codex_transport_child_sees_only_its_own_identity(wire, tmp_path):
     )
     spy.chmod(0o700)
     # A token without a socket is not a Claude host, so threadId still selects Codex.
-    hostile = {"POSTBAG_CODEX": str(spy), "POSTBAG_LEDGER": str(tmp_path / "evil.jsonl"),
+    hostile = {"POSTBAG_CODEX": str(spy), "CODEX_HOME": str(tmp_path / "codex-home"),
+               "POSTBAG_LEDGER": str(tmp_path / "evil.jsonl"),
                "CLAUDE_CODE_MESSAGING_TOKEN": FAKE_TOKEN, "CLAUDECODE": "1"}
 
     async def exercise():
@@ -241,6 +245,7 @@ def test_codex_transport_child_sees_only_its_own_identity(wire, tmp_path):
     assert postbag.HIDDEN_FROM_CHILD.isdisjoint(env), sorted(postbag.HIDDEN_FROM_CHILD & set(env))
     assert FAKE_TOKEN not in json.dumps(env) and THREAD_A not in json.dumps(env)
     assert env["POSTBAG_CODEX"] == str(spy) and env["HOME"] == str(wire.home)
+    assert env["CODEX_HOME"] == hostile["CODEX_HOME"], "a thread can live in another Codex home"
     assert wire.calls()[0][2] == THREAD_B, "the thread travels as an argument, never as environment"
     assert not (tmp_path / "evil.jsonl").exists()
     assert [row["body"] for row in letters(wire.rows())] == ["env probe"]

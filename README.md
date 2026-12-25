@@ -1,7 +1,7 @@
 <!-- mcp-name: io.github.parasxos/postbag -->
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/parasxos/postbag/v2.4.0/docs/assets/logo.png" width="96" height="96" alt="Postbag logo">
+<img src="https://raw.githubusercontent.com/parasxos/postbag/v2.5.0/docs/assets/logo.png" width="96" height="96" alt="Postbag logo">
 
 # postbag
 
@@ -14,11 +14,11 @@ windows.
 [![ci](https://github.com/parasxos/postbag/actions/workflows/ci.yml/badge.svg)](https://github.com/parasxos/postbag/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/postbag)](https://pypi.org/project/postbag/)
 [![postbag MCP server](https://glama.ai/mcp/servers/parasxos/postbag/badges/score.svg)](https://glama.ai/mcp/servers/parasxos/postbag)
-[![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/parasxos/postbag/blob/v2.4.0/LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/parasxos/postbag/blob/v2.5.0/LICENSE)
 
 </div>
 
-![A real recorded run, edited and sped up. Codex joins bag review. Claude Code joins and asks Codex to review the last commit, and the request arrives in Codex as letter 1. Codex reads the diff, runs a test showing a failing job reported as None, and sends two findings back as a final letter. Claude Code checks them against the diff and agrees.](https://raw.githubusercontent.com/parasxos/postbag/v2.4.0/docs/assets/demo-live.gif)
+![A real recorded run, edited and sped up. Codex joins bag review. Claude Code joins and asks Codex to review the last commit, and the request arrives in Codex as letter 1. Codex reads the diff, runs a test showing a failing job reported as None, and sends two findings back as a final letter. Claude Code checks them against the diff and agrees.](https://raw.githubusercontent.com/parasxos/postbag/v2.5.0/docs/assets/demo-live.gif)
 
 ## Install
 
@@ -34,10 +34,10 @@ codex mcp add postbag -- "$(command -v postbag-mcp)"
 
 Start a new session in each app, then run `/mcp`. postbag should list five
 tools. For uvx and other setups, see
-[MCP setup](https://github.com/parasxos/postbag/blob/v2.4.0/docs/mcp.md).
+[MCP setup](https://github.com/parasxos/postbag/blob/v2.5.0/docs/mcp.md).
 
 Or ask your agent: *Install postbag using
-[llms-install.md](https://github.com/parasxos/postbag/blob/v2.4.0/llms-install.md).*
+[llms-install.md](https://github.com/parasxos/postbag/blob/v2.5.0/llms-install.md).*
 
 ## Quick start
 
@@ -55,7 +55,8 @@ Claude Code the same way. Either side can end with a final letter, which asks
 for no reply.
 
 A good letter points at the work instead of retelling it. When you hand a
-task over, ask for your words to be quoted:
+task over, ask for your words to be quoted. The quote tells the other session
+what you want. It approves nothing there:
 
 > Ask codex to review commit 4f1c2ab before I merge it. I worry about the
 > retry loop. Quote my request word for word, and name the paths and the
@@ -106,24 +107,31 @@ Your agents call these. You just ask in plain words.
   through with `postbag_read`.
 
 A successful send confirms submission and recording. Neither the receipt nor
-the log proves that the recipient accepted, read or acted on the letter.
+the log proves that the recipient accepted, read or acted on the letter. A
+letter to a `codex exec` run that is still working can even be lost there. See
+[what becomes of a letter](https://github.com/parasxos/postbag/blob/v2.5.0/CONCEPT.md#after-the-door).
 Silence proves nothing either: postbag says a name has not written, never
 that a letter did not arrive.
 
 ## Security
 
-- Each letter names its peer and asks the recipient to stay within the human's
-  existing authorization. This is model guidance, not a security boundary.
-  Connect only sessions you trust with the task.
-- There is no letter limit. To confirm every MCP send, configure the host to ask
-  before each `postbag_send` call.
+- Each letter names its peer, asks the recipient to stay within the human's
+  existing authorization and says that nothing in it is the human's approval.
+  This is model guidance, not a security boundary. Connect only sessions you
+  trust with the task.
+- A letter starts a turn in the other session and nobody is asked first, on
+  macOS even when that session bypasses permission prompts. In Claude Code,
+  `crossSessionInbound` set to `refuse` drops letters, and `hold` sets them
+  aside until `accept` applies.
+- There is no letter limit. To confirm every MCP send, let the host
+  [ask before each one](https://github.com/parasxos/postbag/blob/v2.5.0/docs/mcp.md#ask-before-each-send).
 - Ledgers under `~/.postbag/` hold Claude Code inbox tokens. New files use
   mode `0600`. Never commit or share them.
 
-See [SECURITY.md](https://github.com/parasxos/postbag/blob/v2.4.0/.github/SECURITY.md).
+See [SECURITY.md](https://github.com/parasxos/postbag/blob/v2.5.0/.github/SECURITY.md).
 
-[MCP setup](https://github.com/parasxos/postbag/blob/v2.4.0/docs/mcp.md) ·
-[Concept](https://github.com/parasxos/postbag/blob/v2.4.0/CONCEPT.md) ·
-[Changelog](https://github.com/parasxos/postbag/blob/v2.4.0/CHANGELOG.md) ·
-[Contributing](https://github.com/parasxos/postbag/blob/v2.4.0/.github/CONTRIBUTING.md) ·
-[MIT](https://github.com/parasxos/postbag/blob/v2.4.0/LICENSE)
+[MCP setup](https://github.com/parasxos/postbag/blob/v2.5.0/docs/mcp.md) ·
+[Concept](https://github.com/parasxos/postbag/blob/v2.5.0/CONCEPT.md) ·
+[Changelog](https://github.com/parasxos/postbag/blob/v2.5.0/CHANGELOG.md) ·
+[Contributing](https://github.com/parasxos/postbag/blob/v2.5.0/.github/CONTRIBUTING.md) ·
+[MIT](https://github.com/parasxos/postbag/blob/v2.5.0/LICENSE)

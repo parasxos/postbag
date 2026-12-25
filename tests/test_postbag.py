@@ -201,7 +201,7 @@ def _fake_codex(tmp_path, script):
     return str(exe)
 
 
-def test_codex_door_output_is_never_read(bag, be, monkeypatch, tmp_path, capsys):
+def test_codex_door_output_is_never_shown(bag, be, monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(postbag, "KNOCK", {"claude": postbag.KNOCK["claude"], "codex": postbag.knock_codex})
     be("claude"); bag.join("claude")
     private_thread = "private-codex-door-sentinel-7e2d"
@@ -262,11 +262,20 @@ def test_records_carry_a_utc_offset(joined):
     assert at[-6] in "+-" and at[-3] == ":"
 
 
-def test_codex_path_prefers_the_override(monkeypatch):
+def test_codex_is_the_named_one_then_the_app_then_the_one_on_path(monkeypatch, tmp_path):
+    assert postbag.MACOS_CODEX == "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
+    app, installed = tmp_path / "app" / "codex", tmp_path / "bin" / "codex"
+    monkeypatch.setattr(postbag, "MACOS_CODEX", str(app))
+    monkeypatch.setenv("PATH", str(installed.parent))
+    monkeypatch.delenv("POSTBAG_CODEX", raising=False)
+    assert postbag.codex_path() == "codex"  # none: the refusal names it and POSTBAG_CODEX
+    for exe in (installed, app):
+        exe.parent.mkdir()
+        exe.write_text("#!/bin/sh\n")
+        exe.chmod(0o700)
+        assert postbag.codex_path() == str(exe)
     monkeypatch.setenv("POSTBAG_CODEX", "/x/codex")
     assert postbag.codex_path() == "/x/codex"
-    monkeypatch.delenv("POSTBAG_CODEX")
-    assert postbag.codex_path() in (postbag.MACOS_CODEX, "codex") or os.path.isabs(postbag.codex_path())
 
 
 def test_cli_send_reads_stdin_including_an_eof_line(joined, monkeypatch, capsys):

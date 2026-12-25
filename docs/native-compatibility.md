@@ -1,5 +1,57 @@
 # Native compatibility checks
 
+## 25 December 2026: installed 2.5.0 release candidate
+
+A clean wheel built from an archive of `f0bcb7a0ccbc966e6b2f7a66e9e14cafc17a2bc1`
+passed. Claude Code was the real host with a real model. Codex was the real
+host as well, with its queue, threads, tool calls, approvals and output
+limits, but a script on the same machine answered in place of an OpenAI
+model, through Codex's own `model_provider` setting. So this record shows
+that letters arrive and what Codex does with a tool call. It does not show
+what a Codex model makes of a letter. An earlier build of the same day passed
+an earlier form of `tests/live.py` with a real Codex model, still without the
+last sentence of the guidance line.
+
+The run used macOS **27.3**, build **26C62**, Python **3.14.6** and MCP SDK
+**2.4.1**. Claude Code **2.1.358** reported `claude-haiku-5-5`. Codex was CLI
+**0.180.0** for the gate and the app's **0.180.0-alpha.5.1** for the other
+checks. Every Postbag process had a private home and Codex a private
+`CODEX_HOME` without a login. The gate's first run failed at its first step,
+because the script answered before Codex had started the Postbag server. Its
+second run passed.
+
+| Check | Observed result |
+|---|---|
+| Live test | `tests/live.py` passed its 8 checks from the archive. |
+| Letters both ways | Through the installed `postbag mcp`, letters passed in both directions and answers named their letter. All 12 checks of the gate passed. |
+| Envelopes | The 4 letters in the input of Codex's model and the 3 in Claude Code's transcript held the envelope whole. |
+| Final letter | Claude Code's model got a final letter that ended with a question and wrote nothing in 30 seconds. After a final letter to Codex, a later ordinary letter still arrived. |
+| Leave and return | After a leave the next send refused as `not_submitted` and changed nothing. After a new join, letters passed both ways again. |
+| Interactive Codex | A letter to an open, idle client started a turn. Its answer was in the sender's inbox after 5.5 seconds. |
+| Asking before a send, Codex | With `approvals_reviewer = "user"` and `approval_mode = "prompt"`, the interactive client showed the recipient and the text and sent the letter only after Allow. `codex exec`, where nobody can answer, sent nothing. With `approval_policy = "never"` the call was denied. With `approvals_reviewer = "auto_review"` a reviewer model was asked instead of the person. |
+| Asking before a send, Claude Code | Checked with an earlier build of the day: in `bypassPermissions`, an ask rule for `mcp__postbag__postbag_send` held back both letters of a session, and `mcp__postbag__postbag_send(to:*codex)` only the one to the matching name. |
+| Pages | A bag with 24 letters of 2,500 characters and one of 30,000 was read in 5 pages. The 24 arrived whole. The long one arrived whole with the settings of `gpt-5.5` and cut with those of `gpt-6.3-astra` and `gpt-6.2-sol`, which get two copies of the records. |
+| Refusals | A missing thread, an archived thread, a missing Codex home and a broken `config.toml` were each reported as not submitted, with the bag unchanged. |
+| Delegated task | A letter quoted a human's request to write a small file. With `haiku`, Claude Code wrote it in 39 of 42 runs with the new sentence and in 36 of 40 with the 2.4.0 text. One refusal, with the new sentence, named missing authorization. The other misses came from the test's own limits, a missing Read tool or an unclear folder. `sonnet` and `opus` wrote it in 2 of 2 runs each. |
+| Update under a running server | A 2.4.0 server went on after 2.5.0 was installed over it, and a 2.5.0 server after 2.4.0 was. Sends, answers, reads, inventory and leave worked both ways. |
+
+Inbound settings were checked on the same day with the released 2.4.0, whose
+delivery to Claude Code 2.5.0 does not change. In `bypassPermissions` and with
+no `crossSessionInbound` value, 5 of 5 letters started a turn, and 0 of 5
+without the recipient's token. With `hold` and with `refuse`, 0 of 2 did.
+With `accept`, 2 of 2 did.
+
+Native Linux delivery was not tested. The 30 seconds describe this run, not
+loop prevention in general.
+
+Candidate provenance:
+
+```text
+wheel          02fa45399faaf54e1c94f6427f25001a28f16429985df332e458cd19d93247a8
+postbag.py     09eae1ab119f49f280dcd53e30d6784cd51a867aaabf35222eed3d6e6b832324
+postbag_mcp.py 040e09816167b421921505ff430f5f485c8f6468b9c8eaef1680b0538de4a20a
+```
+
 ## 11 December 2026: installed 2.4.0 release candidate
 
 A clean wheel built from an archive of

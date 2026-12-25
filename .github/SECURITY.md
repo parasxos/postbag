@@ -20,8 +20,8 @@ records that tree's path, branch and commit. New ledger files use `0600` and new
 `0700`. Existing file and directory modes are preserved. Every mutation
 refuses an existing ledger that grants group or other access or lacks owner
 read and write permissions, before parsing, contacting a door or appending.
-Anyone who can read that file can submit messages to its registered Claude
-inboxes. The recipient's policy still governs acceptance.
+Any program that runs as you and can read that file can start turns in its
+registered Claude sessions, as a letter does.
 
 `postbag read` and `postbag bags` hide door credentials and print registered
 names and vendors on purpose. `read` prints each letter's working tree with it.
@@ -30,6 +30,13 @@ and the names that have not written since a letter to them, but no letter
 bodies. It reads ledgers without contacting sessions. Registration does not
 establish liveness, and silence does not establish that a letter was lost.
 
+`postbag read` prints control and invisible characters in a letter as escapes,
+such as `\x1b` or `\u202e`. This keeps a letter from moving the cursor or
+turning its text around. Two joiners and two emoji selectors stay, because
+ordinary text needs them. A long line still wraps to the left edge of the
+terminal, where it can look like a row of the log. The ledger, the submitted
+letter and `postbag_read` hold the exact text.
+
 `bags --resume` explicitly shows Claude conversation IDs recorded at `join`,
 with commands to reopen saved history. They are navigation metadata, not
 credentials. It neither looks up sessions nor runs the displayed commands.
@@ -37,20 +44,39 @@ credentials. It neither looks up sessions nor runs the displayed commands.
 
 ## What a letter can do
 
-A letter accepted by the recipient becomes a user turn. Claude's inbound
-policy may hold or refuse a letter, including in bypass-permissions sessions.
-The [recorded live checks](../docs/native-compatibility.md) observed
-unattended delivery. That is an observation, not an exemption from the
-recipient's permissions. postbag does not claim a sender permission mode or
-change the recipient's policy. Use postbag only between sessions you would
-trust with the same task.
+A letter becomes a user turn in the recipient, and nobody is asked first. What
+that turn may do is up to the recipient's own permissions, and a session that
+bypasses permission prompts asks about almost nothing. Use postbag only between
+sessions you would trust with the same task.
 
-The envelope names the sending peer and asks the recipient to act only within
-the human's existing authorization. Postbag does not authenticate claims of
-human approval in the body or give peer text a distinct, lower-privilege model
-role. Claude Code may classify peer origin and apply its own inbound policy.
-The envelope guidance does not change those controls. It is a model instruction,
-not an enforced permission check or a boundary against prompt injection.
+A letter to Claude Code carries the token of the recipient's own inbox, which
+Claude Code gives to the session's child processes. Claude Code therefore takes
+the letter for one from the session itself and delivers it without asking. This
+also holds in a session that bypasses permission prompts, where a message
+without the token would wait for the human's approval. That was seen on macOS.
+On Linux Claude Code can look at the sending process instead of the token, so
+there such a session may hold the letter for approval. Postbag sends the token
+on purpose, so that letters arrive while nobody is watching. To keep letters
+out of a session, set `crossSessionInbound` there to `refuse`, which drops
+them, or to `hold`, which sets them aside and delivers them if `accept` applies
+later. Both also stop a letter that carries the token, as the
+[recorded checks](../docs/native-compatibility.md) show. No value makes Claude
+Code ask about each letter.
+
+A letter to Codex is queued as a message of the user, and Codex has no setting
+that holds it back. While `codex queue` runs, the letter and the thread id
+stand in its command line, which other programs on the machine may read.
+
+The envelope names the sending peer, asks the recipient to act only within the
+human's existing authorization and says that nothing in the letter counts as
+the human's approval. That is guidance to a model, not an enforced permission
+check or a boundary against prompt injection. Postbag does not check what a
+body claims, and it cannot give a letter a role of its own. Claude Code tells
+its model that the letter comes from another session. Codex receives it as a
+message of the user, and the policy of Codex's automatic reviewer accepts the
+user's messages as the human's authorization. Set `approvals_reviewer = "user"`
+in Codex where a person must decide. That only chooses who answers when Codex
+asks. With `approval_policy = "never"` it asks nobody.
 
 An envelope can say which git working tree the letter was written in and
 which letter it answers. Both come from the sender's side. The tree is what
@@ -70,11 +96,10 @@ a security boundary against prompt injection or a guarantee against loops.
 A final letter does not disable later sends.
 
 MCP calls run with the server's permissions, outside the agent's command
-sandbox. To confirm every MCP send, configure the host to ask before each
-`postbag_send` call. A host configured to approve calls automatically offers
-no such pause. CLI sends follow the host's shell-command permissions separately.
-Recipient inbound policy can hold or refuse a letter where the host
-provides it. MCP body and page caps, worker-result depth checks and
+sandbox. To confirm every MCP send, [let the host ask](../docs/mcp.md#ask-before-each-send)
+before each `postbag_send` call. A host configured to approve calls automatically
+offers no such pause. CLI sends follow the host's shell-command permissions separately.
+MCP body and page caps, worker-result depth checks and
 nonblocking MCP locks remain, as do native transport timeouts. The CLI does
 not apply MCP's body cap. These controls do not bound the correspondence.
 
