@@ -4,6 +4,26 @@ All notable changes to postbag are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [2.5.1] - 2026-12-26
+
+A long list of bags reaches the model whole, as a long bag does since 2.5.0.
+Existing bags need no migration. A running MCP server uses the fix from its
+next call on. Reconnect it to load the new tool description.
+
+### Fixed
+- A page of `postbag_bags` also ends at about 18,000 bytes. Codex cut the
+  middle out of a larger one: of 100 bags with five names each, six never
+  reached its model. The message says when more bags remain. Follow
+  `next_offset`, because a page can hold fewer bags than `limit`.
+- A page counts the names, silent names and errors beside its letters or
+  bags. A bag with many names could still go over the size.
+- The error of an unavailable bag stands on the page with its row. It was
+  repeated on every page.
+
+### Compatibility
+- No record, argument or result field changed, and the worker protocol
+  stays 3.
+
 ## [2.5.0] - 2026-12-25
 
 Postbag follows its two hosts again. It finds Codex at its new place in the
@@ -569,7 +589,8 @@ Four commits from "bridge" to "postbag" on the day the idea was born:
 the ledger became the only state, `open` became human-only, and every
 refusal learned to say stop.
 
-[Unreleased]: https://github.com/parasxos/postbag/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/parasxos/postbag/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/parasxos/postbag/releases/tag/v2.5.1
 [2.5.0]: https://github.com/parasxos/postbag/releases/tag/v2.5.0
 [2.4.0]: https://github.com/parasxos/postbag/releases/tag/v2.4.0
 [2.3.0]: https://github.com/parasxos/postbag/releases/tag/v2.3.0
