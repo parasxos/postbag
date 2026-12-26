@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 from types import SimpleNamespace
+import uuid
 
 import pytest
 
@@ -107,6 +108,11 @@ def checked_read(result):
 
 def wire_text(result):
     return json.dumps(result.model_dump(mode="json"))
+
+
+def fits(result):
+    """Codex cuts a longer result, and a model that prints it prints both copies."""
+    return len(json.dumps(result.model_dump(mode="json"), ensure_ascii=False).encode()) < 40_000
 
 
 @pytest.fixture
@@ -395,8 +401,7 @@ def test_a_page_ends_by_size_and_the_next_one_goes_on(wire):
             while pages == 0 or before is not None:
                 result = await client.call_tool("postbag_read", {} if before is None else {"before": before})
                 data, pages = checked_read(result), pages + 1
-                # Codex cuts a longer result, and a model that prints it prints both copies.
-                assert len(json.dumps(result.model_dump(mode="json"), ensure_ascii=False).encode()) < 40_000
+                assert fits(result)
                 assert [row["n"] for row in data["records"]] == sorted(row["n"] for row in data["records"])
                 seen = [row["body"] for row in data["records"] if row["kind"] == "letter"] + seen
                 before = data["next_before"]
@@ -419,6 +424,64 @@ def test_a_letter_larger_than_a_page_comes_alone_and_whole(wire):
                 pages.append([row.get("body") for row in data["records"]])
                 before = data["next_before"]
             assert pages == [["after"], [large], [None, None, "before"]]
+    asyncio.run(exercise())
+
+
+def crowd(count):
+    """Joins under count names, each through its own door."""
+    return [codex_join(f"reviewer-{number}", str(uuid.UUID(int=number + 1))) for number in range(count)]
+
+
+def test_a_page_counts_the_names_beside_its_records(wire):
+    reviewers = crowd(40)
+    wire.seed(codex_join("ada", THREAD_A), *reviewers,
+              *(letter(f"{row['peer']}: " + "Review commit 4f1c2ab. " * 30, "ada", row["peer"]) for row in reviewers))
+
+    async def exercise():
+        records, before = [], None
+        async with wire.session() as client:
+            while not records or before is not None:
+                result = await client.call_tool("postbag_read", {"limit": 100, **({"before": before} if before else {})})
+                data = checked_read(result)
+                assert fits(result) and len(data["peers"]) == 41 and len(data["silent"]) == 40
+                records, before = [row["n"] for row in data["records"]] + records, data["next_before"]
+        assert records == list(range(1, 82))
+    asyncio.run(exercise())
+
+
+def test_a_bag_list_ends_by_size_and_the_next_one_goes_on(wire):
+    labels = [f"project-{number:02}" for number in range(60)]
+    for label in labels:
+        wire.seed(*crowd(6), letter("hello", "reviewer-0", "reviewer-1"), bag=label)
+
+    async def exercise():
+        seen, offset, pages = [], 0, 0
+        async with wire.session() as client:
+            while offset is not None:
+                result = await client.call_tool("postbag_bags", {"limit": 100, "offset": offset})
+                data, pages = checked(result)["data"], pages + 1
+                assert fits(result) and data["total"] == 60
+                seen += [row["bag"] for row in data["bags"]]
+                offset = data["next_offset"]
+                assert offset in (len(seen), None)
+                assert result.structured_content["message"] == "Registered does not mean running." + (
+                    f" More bags remain, list them with offset={offset}." if offset else "")
+        assert seen == labels and pages > 1
+    asyncio.run(exercise())
+
+
+def test_a_bag_larger_than_a_page_is_listed_alone_and_whole(wire):
+    for label, count in (("a", 1), ("b", 500), ("c", 1)):
+        wire.seed(*crowd(count), bag=label)
+
+    async def exercise():
+        pages, offset = [], 0
+        async with wire.session() as client:
+            while offset is not None:
+                data = checked(await client.call_tool("postbag_bags", {"offset": offset}))["data"]
+                pages.append([(row["bag"], len(row["peers"])) for row in data["bags"]])
+                offset = data["next_offset"]
+        assert pages == [[("a", 1)], [("b", 500)], [("c", 1)]]
     asyncio.run(exercise())
 
 

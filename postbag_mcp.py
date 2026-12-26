@@ -160,12 +160,30 @@ def silent_name(peer: str, number: int, at: str) -> dict:
             "minutes": postbag.minutes_since(at)}
 
 
+def wire_bytes(value: Any) -> int:
+    """What value takes in a result, which carries it twice, as data and inside its JSON text."""
+    text = json.dumps(value, ensure_ascii=False)
+    return len((text + json.dumps(text, ensure_ascii=False)).encode("utf-8"))  # malformed Unicode fails here
+
+
+def page(rows: list, *beside: Any) -> list:
+    """The first rows that fit in one page with what stands beside them. The first one always comes."""
+    room = MAX_PAGE_BYTES - sum(map(wire_bytes, beside))
+    for count, row in enumerate(rows):
+        room -= wire_bytes(row)
+        if count and room < 0:
+            return rows[:count]
+    return rows
+
+
 def read_data(limit: int, before: int | None, unanswered: bool = False) -> dict:
     state = postbag.Snapshot(postbag.records(wait=False))
     waiting = set(state.unanswered()) if unanswered else None
     history = [item for item in state.history if (before is None or item[0]["n"] < before)
                and (waiting is None or item[1] in waiting)]
-    records, room = [], MAX_PAGE_BYTES
+    peers = public_peers(state)
+    silent = [silent_name(peer, number, rec["at"]) for peer, number, rec in state.silent()]
+    records = []
     for rec, number, _ in reversed(history[-limit:]):
         public = {"n": rec["n"], "at": postbag.display_stamp(rec["at"]),
                   "kind": rec["kind"]}
@@ -179,17 +197,10 @@ def read_data(limit: int, before: int | None, unanswered: bool = False) -> dict:
             public["final"] = rec.get("final", False)
             public["re"] = rec.get("re")
             public["ctx"] = rec.get("ctx")
-        # A result carries each record twice, as data and inside its JSON text. Malformed Unicode fails here.
-        sent = json.dumps(public, ensure_ascii=False)
-        room -= len((sent + json.dumps(sent, ensure_ascii=False)).encode("utf-8"))
-        if records and room < 0:
-            break
         records.append(public)
-    records.reverse()
-    return {"bag": postbag.bag().label, "letters": state.letters,
-            "peers": public_peers(state), "records": records,
-            "silent": [silent_name(peer, number, rec["at"]) for peer, number, rec in state.silent()],
-            "next_before": records[0]["n"] if len(history) > len(records) else None}
+    records = page(records, peers, silent)[::-1]
+    return {"bag": postbag.bag().label, "letters": state.letters, "peers": peers, "records": records,
+            "silent": silent, "next_before": records[0]["n"] if len(history) > len(records) else None}
 
 
 def worker(request: dict) -> dict:
@@ -239,16 +250,17 @@ def worker(request: dict) -> dict:
             if operation == "bags":
                 rows, _, _, problems, silent = postbag.inventory()
                 offset, limit = args["offset"], args["limit"]
-                items = [{"bag": label, "letters": letters, "last_letter": None if last == "-" else last,
-                          "peers": None if peers is None else
-                          [{"name": name, "vendor": vendor} for name, vendor in peers],
-                          "silent": None if peers is None else [silent_name(*found) for found in silent[label]]}
-                         for label, letters, last, peers in rows[offset:offset + limit]]
+                items = page([{"bag": label, "letters": letters, "last_letter": None if last == "-" else last,
+                               "peers": None if peers is None else
+                               [{"name": name, "vendor": vendor} for name, vendor in peers],
+                               "silent": None if peers is None else [silent_name(*found) for found in silent[label]]}
+                              for label, letters, last, peers in rows[offset:offset + limit]], problems)
+                more = offset + len(items) if offset + len(items) < len(rows) else None
                 data = {"version": postbag.__version__, "bags": items, "total": len(rows), "offset": offset,
-                        "next_offset": offset + limit if offset + limit < len(rows) else None,
-                        "errors": problems, "scope": "Default and named bags under ~/.postbag; custom paths excluded."}
-                return result(not problems, "Inventory incomplete." if problems else
-                              "Registered does not mean running.", data=data,
+                        "next_offset": more, "errors": problems,
+                        "scope": "Default and named bags under ~/.postbag; custom paths excluded."}
+                return result(not problems, ("Inventory incomplete." if problems else "Registered does not mean running.")
+                              + (f" More bags remain, list them with offset={more}." if more else ""), data=data,
                               error_code="inventory_incomplete" if problems else None)
             return refusal("unknown operation")
     except postbag.Refusal as exc:
@@ -491,7 +503,8 @@ def create_server():
         """Inventory default and named bags, letter counts, peers and silent names without probing sessions.
 
         Excludes letter bodies, credentials, and custom ledger paths. Errors preserve
-        readable rows. Pagination can shift if bags are added or removed between calls.
+        readable rows. A page can hold fewer bags than limit. Pass next_offset as offset
+        for the rest. Pagination can shift if bags are added or removed between calls.
         version reports this call's installed worker version, not the running server's toolset.
         """
         return await invoke("bags", {"limit": limit, "offset": offset}, ctx)
