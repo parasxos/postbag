@@ -1,5 +1,38 @@
 # Native compatibility checks
 
+## 26 December 2026: installed 2.5.1 release candidate
+
+A clean wheel built from an archive of `c100244831975adca59cef0dfa9b1b3dc7f23a82`
+passed. The commits after it change only documents and tests. The run used
+macOS **27.3**, build **26C62**, Python **3.14.6** and MCP SDK **2.4.1**. Claude
+Code **2.1.358** reported `claude-haiku-5-5`. Codex was the app's
+**0.180.0-alpha.5.1**, and CLI **0.180.0** for the gate and the real model's
+lists. The real Codex model was `gpt-6.3-astra` at low effort. Where the table
+does not name one, a script on the same machine answered in its place, as in
+the 2.5.0 run below. Every Postbag process had a private home.
+
+| Check | Observed result |
+|---|---|
+| Live test | `tests/live.py` passed its 8 checks from the archive, with a real model on both sides. |
+| Letters both ways | Through the installed `postbag mcp`, all 12 checks of the gate passed: letters and answers in both directions, final letters, a leave and a return. |
+| 100 bags with 8 names each | With 2.5.0, Claude Code moved the result to a file and passed 4 bags to its model, which still answered 100. Codex passed 71. With 2.5.1 both passed all 100, in 4 pages. |
+| 100 bags with 4 names each | Both hosts passed all 100 with both versions. With 2.5.0 Codex cut the result, and its two copies of the data made up for each other. |
+| A bag with 41 names and 40 letters | Read in 5 pages, all letters whole and nothing cut, with the settings of `gpt-6.3-astra`, `gpt-6.2-sol` and `gpt-5.5`. |
+| The same lists, real Codex model | It got all 100 bags and all 40 letters. Its script once printed three pages into one output, which Codex cut, and it read those pages again. No page size prevents that. |
+| Large letters | As with 2.5.0: 24 letters of 2,500 characters arrived whole, and one of 30,000 only with the settings of `gpt-5.5`. |
+| Update under a running server | A 2.5.0 server listed 101 bags in 3 pages after 2.5.1 was installed over it. A 2.5.1 server went on after 2.5.0 was. Sends, answers, reads and leave worked both ways. |
+
+Asking before a send, refusals and the delegated task were not run again,
+because nothing under them changed. Native Linux delivery was not tested.
+
+Candidate provenance:
+
+```text
+wheel          43cb33bf8cdbc7cf502cb6f670505738d825e6c184a21361ee4c528ac3073f06
+postbag.py     5940272ecaea9e2064399670eb5763b13c51a91ec46b47fb7f959a00df1081f3
+postbag_mcp.py 9cf03463f1fb1214dc7babf2382c1e920fcb37906df861b5d357e507f8727e3e
+```
+
 ## 25 December 2026: installed 2.5.0 release candidate
 
 A clean wheel built from an archive of `f0bcb7a0ccbc966e6b2f7a66e9e14cafc17a2bc1`
@@ -10,7 +43,9 @@ model, through Codex's own `model_provider` setting. So this record shows
 that letters arrive and what Codex does with a tool call. It does not show
 what a Codex model makes of a letter. An earlier build of the same day passed
 an earlier form of `tests/live.py` with a real Codex model, still without the
-last sentence of the guidance line.
+last sentence of the guidance line. On 26 December the released 2.5.0 passed
+`tests/live.py` from its tag with a real Codex model, `gpt-6.3-astra` at low
+effort.
 
 The run used macOS **27.3**, build **26C62**, Python **3.14.6** and MCP SDK
 **2.4.1**. Claude Code **2.1.358** reported `claude-haiku-5-5`. Codex was CLI

@@ -338,8 +338,8 @@ correspondence. Inventory preserves readable rows when another bag is busy
 or corrupt and reports `inventory_incomplete` with those rows. This is an
 error result (`ok=false`, `isError=true`), with readable rows, pagination,
 and errors retained in both structured content and JSON text. The error of
-an unavailable bag stands on the page with its row. One of the scan itself
-stands on every page.
+an unavailable bag stands on the page with its row. An error in finding the
+bags stands on every page.
 
 Successful `data` fields are:
 
