@@ -491,8 +491,8 @@ def create_server():
 
         A page ends at limit records or about 18,000 bytes, so that the host shows it whole. While
         next_before is set, older records remain: pass it as before to read them. A letter larger
-        than a page comes alone and whole. If the host cuts it, read it with the CLI. The letters
-        count covers the whole bag. Peer registration is not liveness. silent lists each
+        than a page comes alone and whole. If the host cuts a page, read it with the CLI. The
+        letters count covers the whole bag. Peer registration is not liveness. silent lists each
         name that has not written since the last letter to it that was not final. It never
         means a letter was not delivered, and it is no reason to resend or check.
         """
@@ -505,9 +505,11 @@ def create_server():
     ) -> Output:
         """Inventory default and named bags, letter counts, peers and silent names without probing sessions.
 
+        A page ends at limit bags or about 18,000 bytes, so that the host shows it whole. While
+        next_offset is set, more bags remain: pass it as offset to list them. A bag larger than
+        a page comes alone and whole. If the host cuts a page, list the bags with the CLI.
         Excludes letter bodies, credentials, and custom ledger paths. Errors preserve
-        readable rows. A page can hold fewer bags than limit. Pass next_offset as offset
-        for the rest. Pagination can shift if bags are added or removed between calls.
+        readable rows. Pagination can shift if bags are added or removed between calls.
         version reports this call's installed worker version, not the running server's toolset.
         """
         return await invoke("bags", {"limit": limit, "offset": offset}, ctx)

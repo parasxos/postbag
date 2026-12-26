@@ -286,11 +286,13 @@ characters with a file name, and a result carries its data twice. With a
 model that Codex does not know, it cuts at about 12,000 bytes, so pass a
 smaller `limit` there. Follow `next_before` or `next_offset` until it is
 null, even when a page holds fewer items than `limit`. A letter or a bag
-larger than a page comes alone and whole. If the host cuts it, `postbag read`
-or `postbag bags` prints it. `before` is an exclusive ledger record
-number `n`, counting joins, leaves and historical opens as well as letters. These
-record numbers never change. A letter's displayed number is its ordinal
-among all recorded letters in the bag, not its position on the page.
+larger than a page comes alone and whole. If the host cuts a page,
+`postbag --bag NAME read` or `postbag bags` prints everything.
+
+`before` is an exclusive ledger record number `n`, counting joins, leaves and
+historical opens as well as letters. These record numbers never change. A
+letter's displayed number is its ordinal among all recorded letters in the
+bag, not its position on the page.
 Send bodies must contain 1 to 65,536 UTF-8 bytes and no NUL bytes.
 Bag and peer names are a lowercase letter followed by up to 15 lowercase
 letters, digits, or hyphens. `to` also accepts an initial `@`.

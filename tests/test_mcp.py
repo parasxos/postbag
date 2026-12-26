@@ -438,11 +438,11 @@ def test_a_page_counts_the_names_beside_its_records(wire):
               *(letter(f"{row['peer']}: " + "Review commit 4f1c2ab. " * 30, "ada", row["peer"]) for row in reviewers))
 
     async def exercise():
-        records, before = [], None
+        records, before, pages = [], None, 0
         async with wire.session() as client:
-            while not records or before is not None:
+            while (not pages or before) and pages < 9:  # a cursor that stands still must not hang the suite
                 result = await client.call_tool("postbag_read", {"limit": 100, **({"before": before} if before else {})})
-                data = checked_read(result)
+                data, pages = checked_read(result), pages + 1
                 assert fits(result) and len(data["peers"]) == 41 and len(data["silent"]) == 40
                 records, before = [row["n"] for row in data["records"]] + records, data["next_before"]
         assert records == list(range(1, 82))
@@ -460,7 +460,7 @@ def test_a_bag_list_ends_by_size_and_the_next_one_goes_on(wire, broken):
     async def exercise():
         seen, offset, pages = [], 0, 0
         async with wire.session() as client:
-            while offset is not None:
+            while offset is not None and pages < 9:
                 result = await client.call_tool("postbag_bags", {"limit": 100, "offset": offset})
                 value, pages = checked(result, ok=not broken), pages + 1
                 data = value["data"]
@@ -476,17 +476,17 @@ def test_a_bag_list_ends_by_size_and_the_next_one_goes_on(wire, broken):
 
 
 def test_a_bag_larger_than_a_page_is_listed_alone_and_whole(wire):
-    for label, count in (("a", 1), ("b", 500), ("c", 1)):
+    bags = (("a", 1), ("b", 500), ("c", 1))
+    for label, count in bags:
         wire.seed(*crowd(count), bag=label)
 
-    async def exercise():
-        pages, offset = [], 0
+    async def exercise(offset=0):
         async with wire.session() as client:
-            while offset is not None:
+            for bag in bags:
                 data = checked(await client.call_tool("postbag_bags", {"offset": offset}))["data"]
-                pages.append([(row["bag"], len(row["peers"])) for row in data["bags"]])
+                assert [(row["bag"], len(row["peers"])) for row in data["bags"]] == [bag]
                 offset = data["next_offset"]
-        assert pages == [[("a", 1)], [("b", 500)], [("c", 1)]]
+        assert offset is None
     asyncio.run(exercise())
 
 
