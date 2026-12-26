@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 from types import SimpleNamespace
+import uuid
 
 import pytest
 
@@ -107,6 +108,11 @@ def checked_read(result):
 
 def wire_text(result):
     return json.dumps(result.model_dump(mode="json"))
+
+
+def fits(result):
+    """Codex cuts a longer result, and a model that prints it prints both copies."""
+    return len(json.dumps(result.model_dump(mode="json"), ensure_ascii=False).encode()) < 40_000
 
 
 @pytest.fixture
@@ -392,18 +398,17 @@ def test_a_page_ends_by_size_and_the_next_one_goes_on(wire):
     async def exercise():
         seen, before, pages = [], None, 0
         async with wire.session() as client:
-            while pages == 0 or before is not None:
+            while (not pages or before) and pages < 9:  # a cursor that stands still must not hang the suite
                 result = await client.call_tool("postbag_read", {} if before is None else {"before": before})
                 data, pages = checked_read(result), pages + 1
-                # Codex cuts a longer result, and a model that prints it prints both copies.
-                assert len(json.dumps(result.model_dump(mode="json"), ensure_ascii=False).encode()) < 40_000
+                assert fits(result)
                 assert [row["n"] for row in data["records"]] == sorted(row["n"] for row in data["records"])
                 seen = [row["body"] for row in data["records"] if row["kind"] == "letter"] + seen
                 before = data["next_before"]
                 message = result.structured_content["message"]
                 assert message.endswith(f"Older records remain, read them with before={before}." if before
                                         else "which proves nothing about delivery.")
-        assert seen == bodies and pages > 1
+        assert seen == bodies and pages > 1 and before is None
     asyncio.run(exercise())
 
 
@@ -414,11 +419,74 @@ def test_a_letter_larger_than_a_page_comes_alone_and_whole(wire):
     async def exercise():
         async with wire.session() as client:
             pages, before = [], None
-            while not pages or before is not None:
+            while (not pages or before) and len(pages) < 9:
                 data = checked_read(await client.call_tool("postbag_read", {} if before is None else {"before": before}))
                 pages.append([row.get("body") for row in data["records"]])
                 before = data["next_before"]
             assert pages == [["after"], [large], [None, None, "before"]]
+    asyncio.run(exercise())
+
+
+def crowd(count):
+    """Joins under count names, each through its own door."""
+    return [codex_join(f"reviewer-{number}", str(uuid.UUID(int=number + 1))) for number in range(count)]
+
+
+def test_a_page_counts_the_names_beside_its_records(wire):
+    reviewers = crowd(40)
+    wire.seed(codex_join("ada", THREAD_A), *reviewers,
+              *(letter(f"{row['peer']}: " + "Review commit 4f1c2ab. " * 30, "ada", row["peer"]) for row in reviewers))
+
+    async def exercise():
+        records, before, pages = [], None, 0
+        async with wire.session() as client:
+            while (not pages or before) and pages < 9:
+                result = await client.call_tool("postbag_read", {"limit": 100, **({"before": before} if before else {})})
+                data, pages = checked_read(result), pages + 1
+                assert fits(result) and len(data["peers"]) == 41 and len(data["silent"]) == 40
+                records, before = [row["n"] for row in data["records"]] + records, data["next_before"]
+        assert records == list(range(1, 82)) and before is None
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("broken", [False, True])
+def test_a_bag_list_ends_by_size_and_the_next_one_goes_on(wire, broken):
+    labels = [f"project-{number:02}" for number in range(90)]
+    for label in labels:
+        wire.seed(*crowd(4), letter("hello", "reviewer-0", "reviewer-1"), bag=label)
+        if broken:
+            wire.path(label).write_text("{")
+
+    async def exercise():
+        seen, offset, pages = [], 0, 0
+        async with wire.session() as client:
+            while offset is not None and pages < 9:
+                result = await client.call_tool("postbag_bags", {"limit": 100, "offset": offset})
+                value, pages = checked(result, ok=not broken), pages + 1
+                data = value["data"]
+                assert fits(result) and data["total"] == 90
+                listed = [row["bag"] for row in data["bags"]]
+                assert [error.split(":")[1] for error in data["errors"]] == [f" in bag {bag}" for bag in listed if broken]
+                seen, offset = seen + listed, data["next_offset"]
+                assert offset in (len(seen), None)
+                assert value["message"] == ("Inventory incomplete." if broken else "Registered does not mean running.") + (
+                    f" More bags remain, list them with offset={offset}." if offset else "")
+        assert seen == labels and pages > 1 and offset is None
+    asyncio.run(exercise())
+
+
+def test_a_bag_larger_than_a_page_is_listed_alone_and_whole(wire):
+    bags = (("a", 1), ("b", 500), ("c", 1))
+    for label, count in bags:
+        wire.seed(*crowd(count), bag=label)
+
+    async def exercise(offset=0):
+        async with wire.session() as client:
+            for bag in bags:
+                data = checked(await client.call_tool("postbag_bags", {"offset": offset}))["data"]
+                assert [(row["bag"], len(row["peers"])) for row in data["bags"]] == [bag]
+                offset = data["next_offset"]
+        assert offset is None
     asyncio.run(exercise())
 
 

@@ -130,8 +130,9 @@ def test_a_letter_that_codex_clearly_refused_is_not_submitted(joined, monkeypatc
     assert "@codex's door refused the letter (" in str(error.value) and advice in str(error.value)
     assert "may already have reached" not in str(error.value)
     assert error.value.recovery is None and "it must run" not in str(error.value), "joining again clears no refusal"
+    shown = str(error.value).replace(str(tmp_path), "")  # pytest numbers this folder, and "pytest-10" holds the thread "t-1"
     for private in (joined.door("codex")["thread"], "/private-home", "Error:", "codex unarchive"):
-        assert private not in str(error.value)
+        assert private not in shown
     assert joined.ledger_path().read_bytes() == before
 
 

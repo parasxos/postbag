@@ -26,7 +26,7 @@ from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
 
-__version__ = "2.5.0"
+__version__ = "2.5.1"
 
 PEERS = {"claude", "codex"}  # supported vendors; registered peer names come from the ledger
 NAME = re.compile(r"[a-z][a-z0-9-]{0,15}")
@@ -1033,6 +1033,7 @@ def inventory():
     the bag holds, last the ISO stamp of the latest letter or "-", and peers the sorted
     (name, vendor) pairs held now. An unavailable bag has letters None and peers None.
     counts: bags with at least one letter, bags with none, and unavailable bags.
+    problems: those of the scan itself, then one for each unavailable row, in row order.
     silent: for each readable bag, one (name, letter number, ISO stamp) per name that has
     not written since its last non-final letter.
     """
