@@ -248,16 +248,19 @@ def worker(request: dict) -> dict:
                               "A silent name has not written since a letter to it, which proves nothing about delivery."
                               + (f" Older records remain, read them with before={older}." if older else ""), data=data)
             if operation == "bags":
-                rows, _, _, problems, silent = postbag.inventory()
+                rows, counts, _, problems, silent = postbag.inventory()
                 offset, limit = args["offset"], args["limit"]
-                items = page([{"bag": label, "letters": letters, "last_letter": None if last == "-" else last,
-                               "peers": None if peers is None else
-                               [{"name": name, "vendor": vendor} for name, vendor in peers],
-                               "silent": None if peers is None else [silent_name(*found) for found in silent[label]]}
-                              for label, letters, last, peers in rows[offset:offset + limit]], problems)
+                # An unavailable bag's error stands on the page of its row, one of the scan itself on every page.
+                scan = problems[:len(problems) - counts["unavailable"]]
+                errors = dict(zip((row[0] for row in rows if row[3] is None), problems[len(scan):]))
+                items = page([({"bag": label, "letters": letters, "last_letter": None if last == "-" else last,
+                                "peers": None if peers is None else
+                                [{"name": name, "vendor": vendor} for name, vendor in peers],
+                                "silent": None if peers is None else [silent_name(*found) for found in silent[label]]},
+                               errors.get(label)) for label, letters, last, peers in rows[offset:offset + limit]], scan)
                 more = offset + len(items) if offset + len(items) < len(rows) else None
-                data = {"version": postbag.__version__, "bags": items, "total": len(rows), "offset": offset,
-                        "next_offset": more, "errors": problems,
+                data = {"version": postbag.__version__, "bags": [row for row, _ in items], "total": len(rows),
+                        "offset": offset, "next_offset": more, "errors": scan + [error for _, error in items if error],
                         "scope": "Default and named bags under ~/.postbag; custom paths excluded."}
                 return result(not problems, ("Inventory incomplete." if problems else "Registered does not mean running.")
                               + (f" More bags remain, list them with offset={more}." if more else ""), data=data,

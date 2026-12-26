@@ -284,10 +284,10 @@ Page limits range from 1 to 100. A page of letters or bags also ends at about
 a tool result over about 40,000 bytes, Claude Code replaces one over 50,000
 characters with a file name, and a result carries its data twice. With a
 model that Codex does not know, it cuts at about 12,000 bytes, so pass a
-smaller `limit` there. While `next_before` is set, older records remain.
-While `next_offset` is set, more bags remain. A letter or a bag larger than
-a page comes alone and whole. If the host cuts it, `postbag read` or
-`postbag bags` prints it. `before` is an exclusive ledger record
+smaller `limit` there. Follow `next_before` or `next_offset` until it is
+null, even when a page holds fewer items than `limit`. A letter or a bag
+larger than a page comes alone and whole. If the host cuts it, `postbag read`
+or `postbag bags` prints it. `before` is an exclusive ledger record
 number `n`, counting joins, leaves and historical opens as well as letters. These
 record numbers never change. A letter's displayed number is its ordinal
 among all recorded letters in the bag, not its position on the page.
@@ -335,7 +335,9 @@ results. Letter bodies are shared content, so read access still reveals the
 correspondence. Inventory preserves readable rows when another bag is busy
 or corrupt and reports `inventory_incomplete` with those rows. This is an
 error result (`ok=false`, `isError=true`), with readable rows, pagination,
-and errors retained in both structured content and JSON text.
+and errors retained in both structured content and JSON text. The error of
+an unavailable bag stands on the page with its row. One of the scan itself
+stands on every page.
 
 Successful `data` fields are:
 

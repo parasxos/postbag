@@ -1033,6 +1033,7 @@ def inventory():
     the bag holds, last the ISO stamp of the latest letter or "-", and peers the sorted
     (name, vendor) pairs held now. An unavailable bag has letters None and peers None.
     counts: bags with at least one letter, bags with none, and unavailable bags.
+    problems: those of the scan itself, then one for each unavailable row, in row order.
     silent: for each readable bag, one (name, letter number, ISO stamp) per name that has
     not written since its last non-final letter.
     """

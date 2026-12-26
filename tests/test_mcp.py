@@ -449,22 +449,27 @@ def test_a_page_counts_the_names_beside_its_records(wire):
     asyncio.run(exercise())
 
 
-def test_a_bag_list_ends_by_size_and_the_next_one_goes_on(wire):
-    labels = [f"project-{number:02}" for number in range(60)]
+@pytest.mark.parametrize("broken", [False, True])
+def test_a_bag_list_ends_by_size_and_the_next_one_goes_on(wire, broken):
+    labels = [f"project-{number:02}" for number in range(90)]
     for label in labels:
-        wire.seed(*crowd(6), letter("hello", "reviewer-0", "reviewer-1"), bag=label)
+        wire.seed(*crowd(4), letter("hello", "reviewer-0", "reviewer-1"), bag=label)
+        if broken:
+            wire.path(label).write_text("{")
 
     async def exercise():
         seen, offset, pages = [], 0, 0
         async with wire.session() as client:
             while offset is not None:
                 result = await client.call_tool("postbag_bags", {"limit": 100, "offset": offset})
-                data, pages = checked(result)["data"], pages + 1
-                assert fits(result) and data["total"] == 60
-                seen += [row["bag"] for row in data["bags"]]
-                offset = data["next_offset"]
+                value, pages = checked(result, ok=not broken), pages + 1
+                data = value["data"]
+                assert fits(result) and data["total"] == 90
+                listed = [row["bag"] for row in data["bags"]]
+                assert [error.split(":")[1] for error in data["errors"]] == [f" in bag {bag}" for bag in listed if broken]
+                seen, offset = seen + listed, data["next_offset"]
                 assert offset in (len(seen), None)
-                assert result.structured_content["message"] == "Registered does not mean running." + (
+                assert value["message"] == ("Inventory incomplete." if broken else "Registered does not mean running.") + (
                     f" More bags remain, list them with offset={offset}." if offset else "")
         assert seen == labels and pages > 1
     asyncio.run(exercise())
