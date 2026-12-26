@@ -6,16 +6,16 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [2.5.1] - 2026-12-26
 
-A list of bags ends its page before a host cuts it, as a read page does since
-2.5.0. Existing bags need no migration. Reconnect each running MCP server
-after upgrading.
+`postbag_bags` ends a page by size, as `postbag_read` does since 2.5.0.
+Existing bags need no migration. Reconnect each running MCP server after
+upgrading.
 
 ### Fixed
 - A page of `postbag_bags` also ends at about 18,000 bytes. Of 100 bags with
-  eight names each, Claude Code's model saw 4 and a file name, and Codex's
-  model 71. Now each gets all 100 in four pages. The message says when more
-  bags remain. Follow `next_offset`, because a page can hold fewer bags than
-  `limit`.
+  eight names each, Claude Code passed 4 and a file name to its model, and
+  Codex, with its default limit, 71. Now both pass all 100, in four pages.
+  The message says when more bags remain. Follow `next_offset`, because a
+  page can hold fewer bags than `limit`.
 - A page counts the names, silent names and errors beside its letters or
   bags. A bag with many names could still go over the size.
 - The error of an unavailable bag stands on the page with its row. It was

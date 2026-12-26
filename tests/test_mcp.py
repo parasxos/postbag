@@ -398,7 +398,7 @@ def test_a_page_ends_by_size_and_the_next_one_goes_on(wire):
     async def exercise():
         seen, before, pages = [], None, 0
         async with wire.session() as client:
-            while pages == 0 or before is not None:
+            while (not pages or before) and pages < 9:  # a cursor that stands still must not hang the suite
                 result = await client.call_tool("postbag_read", {} if before is None else {"before": before})
                 data, pages = checked_read(result), pages + 1
                 assert fits(result)
@@ -408,7 +408,7 @@ def test_a_page_ends_by_size_and_the_next_one_goes_on(wire):
                 message = result.structured_content["message"]
                 assert message.endswith(f"Older records remain, read them with before={before}." if before
                                         else "which proves nothing about delivery.")
-        assert seen == bodies and pages > 1
+        assert seen == bodies and pages > 1 and before is None
     asyncio.run(exercise())
 
 
@@ -419,7 +419,7 @@ def test_a_letter_larger_than_a_page_comes_alone_and_whole(wire):
     async def exercise():
         async with wire.session() as client:
             pages, before = [], None
-            while not pages or before is not None:
+            while (not pages or before) and len(pages) < 9:
                 data = checked_read(await client.call_tool("postbag_read", {} if before is None else {"before": before}))
                 pages.append([row.get("body") for row in data["records"]])
                 before = data["next_before"]
@@ -440,12 +440,12 @@ def test_a_page_counts_the_names_beside_its_records(wire):
     async def exercise():
         records, before, pages = [], None, 0
         async with wire.session() as client:
-            while (not pages or before) and pages < 9:  # a cursor that stands still must not hang the suite
+            while (not pages or before) and pages < 9:
                 result = await client.call_tool("postbag_read", {"limit": 100, **({"before": before} if before else {})})
                 data, pages = checked_read(result), pages + 1
                 assert fits(result) and len(data["peers"]) == 41 and len(data["silent"]) == 40
                 records, before = [row["n"] for row in data["records"]] + records, data["next_before"]
-        assert records == list(range(1, 82))
+        assert records == list(range(1, 82)) and before is None
     asyncio.run(exercise())
 
 
@@ -471,7 +471,7 @@ def test_a_bag_list_ends_by_size_and_the_next_one_goes_on(wire, broken):
                 assert offset in (len(seen), None)
                 assert value["message"] == ("Inventory incomplete." if broken else "Registered does not mean running.") + (
                     f" More bags remain, list them with offset={offset}." if offset else "")
-        assert seen == labels and pages > 1
+        assert seen == labels and pages > 1 and offset is None
     asyncio.run(exercise())
 
 
